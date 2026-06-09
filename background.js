@@ -21,6 +21,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'speak_done')   onSpeakDone();
   if (msg.type === 'announce')     enqueueSpeak(msg.text, { priority: true });
   if (msg.type === 'dequeue')      dequeue(msg.id);
+  if (msg.type === 'clear_expired') clearExpired();
 
   // Pausa/reanuda la cola de avisos (botón del popup). Mientras está en pausa,
   // los avisos se acumulan sin sonar; al reanudar se reproducen los pendientes.
@@ -33,6 +34,7 @@ async function toggleQueue() {
   const paused = !queuePaused;
   await chrome.storage.local.set({ queuePaused: paused });
   if (!paused) processQueue();                    // reanuda → reproduce pendientes
+  await updateBadge();
   return queueState();
 }
 
@@ -41,6 +43,34 @@ async function queueState() {
     await chrome.storage.local.get(['queuePaused', 'speechQueue']);
   return { paused: queuePaused, pending: speechQueue.length };
 }
+
+// Borra solo los temporizadores vencidos (y limpia sus alarmas por si quedaran).
+async function clearExpired() {
+  const { timers = {} } = await chrome.storage.local.get('timers');
+  for (const id of Object.keys(timers)) {
+    if (timers[id].expired) {
+      await chrome.alarms.clear(`warn_${id}`);
+      await chrome.alarms.clear(`expire_${id}`);
+      delete timers[id];
+    }
+  }
+  await chrome.storage.local.set({ timers });
+}
+
+// Badge del ícono: avisa que la cola está EN PAUSA aunque el popup esté cerrado.
+// Muestra el nº de pendientes (o ❚❚ si no hay) sobre fondo naranja; vacío si activa.
+async function updateBadge() {
+  const { queuePaused = false, speechQueue = [] } =
+    await chrome.storage.local.get(['queuePaused', 'speechQueue']);
+  if (queuePaused) {
+    await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+    await chrome.action.setBadgeText({ text: speechQueue.length ? String(speechQueue.length) : '❚❚' });
+  } else {
+    await chrome.action.setBadgeText({ text: '' });
+  }
+}
+
+updateBadge();   // refleja el estado al (re)iniciar el service worker
 
 let duckedTabIds = [];
 let restoreTimer = null;
@@ -145,6 +175,7 @@ async function enqueueSpeak(text, { priority = false } = {}) {
   if (priority) speechQueue.unshift(item);
   else          speechQueue.push(item);
   await chrome.storage.local.set({ speechQueue });
+  await updateBadge();
   if (!speaking) processQueue();
 }
 
@@ -152,6 +183,7 @@ async function enqueueSpeak(text, { priority = false } = {}) {
 async function dequeue(id) {
   const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
   await chrome.storage.local.set({ speechQueue: speechQueue.filter(it => it.id !== id) });
+  await updateBadge();
 }
 
 async function processQueue() {
@@ -167,6 +199,7 @@ async function processQueue() {
   speaking = true;
   const item = speechQueue.shift();
   await chrome.storage.local.set({ speechQueue, nowSpeaking: item });
+  await updateBadge();
   try {
     await ensureOffscreen();
     await duckVolume();                           // baja música otras pestañas

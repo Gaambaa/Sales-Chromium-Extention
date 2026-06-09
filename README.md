@@ -47,18 +47,20 @@ tu propio sitio:
   ítem pendiente con ✕.
 - **⏸ Pausar avisos** — pausa la cola: los avisos se acumulan sin sonar (útil para poner
   música o un anuncio propio sin que un aviso lo interrumpa). Al reanudar suenan los
-  pendientes en orden.
+  pendientes en orden. Mientras está en pausa, el ícono de la extensión muestra un badge
+  naranja (con el nº de pendientes) y el popup muestra un aviso, para no olvidar que está
+  pausada.
 - **📢 Anuncio** — reproduce un anuncio de voz a partir de una plantilla, sin entrar a
   Google Translate. Las plantillas se crean en el gestor ("Plantillas") y pueden incluir
   el marcador `{}` donde se inserta el nombre del cliente/niño/familia. El anuncio salta
   al frente de la cola (suena enseguida) sin cortar lo que ya esté sonando.
 
-## Botones de prueba (popup)
+## Otros controles (popup)
 
-- **Test 1h / Test 2h** — crea un temporizador de prueba (2 min reales, aviso al minuto).
-- **Test Combo** — simula una venta combinada (1h + 2h) por la misma ruta que una
-  venta real; debe crear 2 temporizadores.
-- **Limpiar todo** — borra todos los temporizadores.
+- **📌 Fijar ventana** — abre el popup en una ventana flotante que no se cierra sola al
+  perder el foco; útil para dejarlo a la vista durante el turno.
+- **✕ Limpiar vencidos** — borra solo los temporizadores ya vencidos (no toca los activos).
+- **🔊 Probar voz ahora** — reproduce una frase de prueba para verificar el audio.
 
 ---
 
@@ -109,16 +111,17 @@ The extension ships with **placeholder** values. Edit these files with your own 
   item with ✕.
 - **⏸ Pause warnings** — pauses the queue: warnings pile up without playing (handy for
   playing music or your own announcement without a warning cutting in). On resume the
-  pending ones play in order.
+  pending ones play in order. While paused, the toolbar icon shows an orange badge (with
+  the pending count) and the popup shows a notice, so you don't forget it's paused.
 - **📢 Announcement** — plays a voice announcement from a template, without opening
   Google Translate. Templates are created in the manager ("Plantillas") and may include
   the `{}` marker where the customer/child/family name is inserted. The announcement
   jumps to the front of the queue (plays right away) without cutting off whatever is
   already playing.
 
-## Test buttons (popup)
+## Other controls (popup)
 
-- **Test 1h / Test 2h** — creates a test timer (2 real minutes, warning at 1 min).
-- **Test Combo** — simulates a combined sale (1h + 2h) through the same path as a real
-  sale; should create 2 timers.
-- **Clear all** — removes all timers.
+- **📌 Pin window** — opens the popup as a floating window that doesn't close when it
+  loses focus; handy to keep it visible during a shift.
+- **✕ Clear expired** — removes only the already-expired timers (leaves active ones).
+- **🔊 Test voice** — plays a test phrase to check the audio.

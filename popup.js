@@ -140,6 +140,7 @@ const holdBtn = document.getElementById('btn-hold');
 function renderHold(state) {
   if (!state) return;
   holdBtn.classList.toggle('active', state.paused);
+  document.body.classList.toggle('paused', state.paused);   // banner + dot naranja
   holdBtn.textContent = state.paused
     ? `▶ Reanudar avisos${state.pending ? ` (${state.pending})` : ''}`
     : '⏸ Pausar avisos';
@@ -151,35 +152,16 @@ holdBtn.addEventListener('click', () => {
 
 chrome.runtime.sendMessage({ type: 'get_queue_state' }, renderHold);
 
-// ── Botones de prueba ────────────────────────────────────────────────────────
+// ── Controles del popup ───────────────────────────────────────────────────────
 
-document.getElementById('btn-test-1h').addEventListener('click', () => {
-  // Simula 1 manilla de 1h con timer de 2 min reales (ignora offset de 5 min)
-  chrome.runtime.sendMessage({ type: 'test_sale', duration: 60, family: 'Familia Prueba Uno' });
+// Abre el popup como ventana flotante que no se cierra al perder el foco.
+document.getElementById('btn-pin').addEventListener('click', () => {
+  chrome.windows.create({ url: 'popup.html', type: 'popup', width: 380, height: 620 });
 });
 
-document.getElementById('btn-test-2h').addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'test_sale', duration: 120, family: 'Familia Prueba Dos' });
-});
-
-document.getElementById('btn-test-combo').addEventListener('click', () => {
-  // Simula una venta combo real: 1 manilla 1h + 1 manilla 2h.
-  // Pasa por la MISMA lógica que una venta real (new_sale) → debe crear 2 timers.
-  // Usa los mismos IDs que PRODUCT_DURATIONS en background.js.
-  chrome.runtime.sendMessage({
-    type: 'new_sale',
-    ids: [
-      '00000000-0000-0000-0000-000000000002',  // 2h
-      '00000000-0000-0000-0000-000000000001',  // 1h
-    ],
-    sale_note: 'Familia Combo Prueba',
-  });
-});
-
-document.getElementById('btn-clear').addEventListener('click', async () => {
-  await chrome.storage.local.set({ timers: {} });
-  timers = {};
-  render();
+// Borra solo los temporizadores vencidos (no toca los activos).
+document.getElementById('btn-clear-expired').addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'clear_expired' });
 });
 
 // Prueba de voz directa con Google TTS — funciona en Linux también (audio MP3)
