@@ -1,6 +1,6 @@
 // UUID del producto → duración en minutos.
 // Reemplaza estos IDs por los IDs reales de tus productos (ver README).
-const MANILLA_DURATIONS = {
+const PRODUCT_DURATIONS = {
   '00000000-0000-0000-0000-000000000001': 60,
   '00000000-0000-0000-0000-000000000002': 120,
 };
@@ -18,11 +18,17 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === 'new_sale')     handleNewSale(msg.ids || [], msg.sale_note);
   if (msg.type === 'delete_timer') removeTimer(msg.id);
   if (msg.type === 'test_sale')    createTestTimer(msg.duration, msg.family);
-  if (msg.type === 'speak_done')   restoreVolume();
+  if (msg.type === 'speak_done')   onSpeakDone();
 });
 
 let duckedTabIds = [];
 let restoreTimer = null;
+
+// Cola de anuncios: se reproduce uno a la vez. La música se restaura solo
+// cuando la cola queda vacía, para que dos ventas seguidas no se pisen ni
+// dejen la música muteada.
+let speaking = false;
+const speechQueue = [];
 
 // ── Alarmas ─────────────────────────────────────────────────────────────────
 
@@ -41,7 +47,7 @@ async function handleNewSale(ids, saleNote) {
   // Agrupar por duración — múltiples IDs del mismo tipo = 1 solo timer
   const durationsFound = new Set();
   for (const id of ids) {
-    const dur = MANILLA_DURATIONS[id];
+    const dur = PRODUCT_DURATIONS[id];
     if (dur !== undefined) durationsFound.add(dur);
   }
   if (durationsFound.size === 0) return;
@@ -68,7 +74,7 @@ async function handleWarn(timerId) {
   const { timers = {} } = await chrome.storage.local.get('timers');
   const t = timers[timerId];
   if (!t) return;
-  await speak(`Atención ${t.family}, les queda 10 minutos de tiempo`);
+  enqueueSpeak(`Atención ${t.family}, les queda 10 minutos de tiempo`);
 }
 
 async function handleExpire(timerId) {
@@ -78,7 +84,7 @@ async function handleExpire(timerId) {
 
   t.expired = true;
   await chrome.storage.local.set({ timers });
-  await speak(`Atención ${t.family}, su tiempo ha terminado. Si desean aumentar su tiempo, por favor acérquense a caja`);
+  enqueueSpeak(`Atención ${t.family}, su tiempo ha terminado. Si desean aumentar su tiempo, por favor acérquense a caja`);
 }
 
 // Timer de prueba: dura 2 min reales, aviso a 1 min — sin offset de 5 min
@@ -108,20 +114,38 @@ async function removeTimer(id) {
 // Offscreen reproduce un MP3 de Google Translate TTS (voz natural). Si falla,
 // cae a la voz del sistema (Web Speech). No depende de pestaña abierta.
 
-async function speak(text) {
+function enqueueSpeak(text) {
+  speechQueue.push(text);
+  if (!speaking) processQueue();
+}
+
+async function processQueue() {
+  if (speechQueue.length === 0) {
+    await restoreVolume();                        // todo dicho → recuperar música
+    return;
+  }
+  speaking = true;
+  const text = speechQueue.shift();
   try {
     await ensureOffscreen();
     await duckVolume();                           // baja música otras pestañas
     await new Promise(r => setTimeout(r, 200));   // margen si recién se creó
-    chrome.runtime.sendMessage({ type: 'speak', target: 'offscreen', text });
 
-    // Seguro: si el anuncio no avisa fin (error), restaura tras 30s
+    // Seguro: si el anuncio no avisa fin (error), pasa al siguiente tras 30s
     clearTimeout(restoreTimer);
-    restoreTimer = setTimeout(restoreVolume, 30000);
+    restoreTimer = setTimeout(onSpeakDone, 30000);
+    chrome.runtime.sendMessage({ type: 'speak', target: 'offscreen', text });
   } catch (e) {
     console.error('[ManillasTimer] speak error:', e);
-    restoreVolume();
+    onSpeakDone();
   }
+}
+
+// Anuncio actual terminó (o falló): reproduce el siguiente, o restaura la música.
+function onSpeakDone() {
+  clearTimeout(restoreTimer);
+  speaking = false;
+  processQueue();
 }
 
 // ── Silenciar audio de otras pestañas durante el anuncio ──────────────────────
@@ -131,12 +155,11 @@ async function speak(text) {
 async function duckVolume() {
   try {
     const tabs = await chrome.tabs.query({ audible: true });
-    duckedTabIds = [];
     for (const tab of tabs) {
       if (tab.mutedInfo && tab.mutedInfo.muted) continue; // ya estaba muteada
       try {
         await chrome.tabs.update(tab.id, { muted: true });
-        duckedTabIds.push(tab.id);
+        if (!duckedTabIds.includes(tab.id)) duckedTabIds.push(tab.id);
       } catch (_) { /* pestaña inaccesible, ignorar */ }
     }
   } catch (e) {

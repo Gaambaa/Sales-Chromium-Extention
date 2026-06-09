@@ -104,7 +104,7 @@ document.getElementById('btn-test-2h').addEventListener('click', () => {
 document.getElementById('btn-test-combo').addEventListener('click', () => {
   // Simula una venta combo real: 1 manilla 1h + 1 manilla 2h.
   // Pasa por la MISMA lógica que una venta real (new_sale) → debe crear 2 timers.
-  // Usa los mismos IDs que MANILLA_DURATIONS en background.js.
+  // Usa los mismos IDs que PRODUCT_DURATIONS en background.js.
   chrome.runtime.sendMessage({
     type: 'new_sale',
     ids: [
