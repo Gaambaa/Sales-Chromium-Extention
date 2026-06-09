@@ -24,7 +24,27 @@
   }
 
   function notify(ids, sale_note) {
+    console.log('[ManillasTimer] venta capturada → ids:', ids, '| nota:', JSON.stringify(sale_note));
     window.postMessage({ type: 'MANILLA_SALE', ids, sale_note }, '*');
+  }
+
+  // Lee el cuerpo cuando viene DENTRO de un objeto Request (fetch(new Request(...))).
+  // .formData() sirve para multipart y urlencoded; si falla, cae a texto plano.
+  function captureFromRequest(req) {
+    req.clone().formData()
+      .then(fd => {
+        const ids = fd.getAll('ids[]');
+        const sale_note = fd.get('sale_note') || '';
+        if (ids.length > 0) notify(ids, sale_note);
+      })
+      .catch(() => {
+        req.clone().text()
+          .then(text => {
+            const { ids, sale_note } = parseBody(text);
+            if (ids.length > 0) notify(ids, sale_note);
+          })
+          .catch(() => { /* cuerpo ilegible, ignorar */ });
+      });
   }
 
   // ── Fetch ────────────────────────────────────────────────────────────────
@@ -37,10 +57,13 @@
     const method = (opts.method || (req instanceof Request ? req.method : 'GET')).toUpperCase();
 
     if (url.includes(SALE_PATH) && method === 'POST') {
-      const body = opts.body !== undefined ? opts.body
-                 : (req instanceof Request ? null : null);
-      const { ids, sale_note } = parseBody(body);
-      if (ids.length > 0) notify(ids, sale_note);
+      console.log('[ManillasTimer] POST de venta detectado (fetch)');
+      if (opts.body !== undefined && opts.body !== null) {
+        const { ids, sale_note } = parseBody(opts.body);
+        if (ids.length > 0) notify(ids, sale_note);
+      } else if (req instanceof Request) {
+        captureFromRequest(req);   // el cuerpo viene dentro del Request
+      }
     }
 
     return origFetch.apply(this, args);
@@ -59,6 +82,7 @@
 
   XMLHttpRequest.prototype.send = function (body) {
     if (this._mtMethod === 'POST' && this._mtUrl.includes(SALE_PATH)) {
+      console.log('[ManillasTimer] POST de venta detectado (XHR)');
       const { ids, sale_note } = parseBody(body);
       if (ids.length > 0) notify(ids, sale_note);
     }
