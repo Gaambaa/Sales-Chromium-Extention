@@ -40,5 +40,7 @@ de tu propio sitio:
 ## Botones de prueba (popup)
 
 - **Test 1h / Test 2h** — crea un timer de prueba (2 min reales, aviso al minuto).
+- **Test Combo** — simula una venta combo (1h + 2h) por la misma ruta que una venta
+  real (`new_sale`); debe crear 2 temporizadores.
 - **Limpiar todo** — borra todos los temporizadores.
 - **Probar voz ahora** — prueba el TTS directamente.
