@@ -136,6 +136,7 @@
     <span id="count"></span>
   </header>
   <div id="list"></div>
+  <button id="btn-hold" class="btn-hold" style="width:100%;margin-top:10px;">⏸ Pausar avisos</button>
   <footer style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;display:flex;gap:6px;">
     <button id="btn-test-1h"    class="btn-test">▶ Test 1h</button>
     <button id="btn-test-2h"    class="btn-test">▶ Test 2h</button>
@@ -150,6 +151,14 @@
     }
     .btn-test:hover { background: #334155; color: #e2e8f0; }
     .btn-danger:hover { background: #7f1d1d; border-color: #ef4444; color: #fca5a5; }
+    .btn-hold {
+      padding: 8px 0; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+      background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    }
+    .btn-hold:hover { background: #334155; color: #e2e8f0; }
+    .btn-hold.active {
+      background: #78350f; border-color: #f59e0b; color: #fde68a;
+    }
   </style>
   <script src="popup.js"></script>
 </body>

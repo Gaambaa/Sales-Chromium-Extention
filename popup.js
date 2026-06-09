@@ -88,7 +88,28 @@ chrome.storage.onChanged.addListener((changes) => {
     timers = changes.timers.newValue || {};
     render();
   }
+  if (changes.queuePaused || changes.speechQueue) {
+    chrome.runtime.sendMessage({ type: 'get_queue_state' }, renderHold);
+  }
 });
+
+// ── Pausa de la cola de avisos ────────────────────────────────────────────────
+
+const holdBtn = document.getElementById('btn-hold');
+
+function renderHold(state) {
+  if (!state) return;
+  holdBtn.classList.toggle('active', state.paused);
+  holdBtn.textContent = state.paused
+    ? `▶ Reanudar avisos${state.pending ? ` (${state.pending})` : ''}`
+    : '⏸ Pausar avisos';
+}
+
+holdBtn.addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'toggle_queue' }, renderHold);
+});
+
+chrome.runtime.sendMessage({ type: 'get_queue_state' }, renderHold);
 
 // ── Botones de prueba ────────────────────────────────────────────────────────
 

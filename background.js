@@ -14,21 +14,41 @@ function uid() {
 
 // ── Mensajes entrantes ──────────────────────────────────────────────────────
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'new_sale')     handleNewSale(msg.ids || [], msg.sale_note);
   if (msg.type === 'delete_timer') removeTimer(msg.id);
   if (msg.type === 'test_sale')    createTestTimer(msg.duration, msg.family);
   if (msg.type === 'speak_done')   onSpeakDone();
+
+  // Pausa/reanuda la cola de avisos (botón del popup). Mientras está en pausa,
+  // los avisos se acumulan sin sonar; al reanudar se reproducen los pendientes.
+  if (msg.type === 'toggle_queue')    { toggleQueue().then(sendResponse); return true; }
+  if (msg.type === 'get_queue_state') { queueState().then(sendResponse);  return true; }
 });
+
+async function toggleQueue() {
+  const { queuePaused = false } = await chrome.storage.local.get('queuePaused');
+  const paused = !queuePaused;
+  await chrome.storage.local.set({ queuePaused: paused });
+  if (!paused) processQueue();                    // reanuda → reproduce pendientes
+  return queueState();
+}
+
+async function queueState() {
+  const { queuePaused = false, speechQueue = [] } =
+    await chrome.storage.local.get(['queuePaused', 'speechQueue']);
+  return { paused: queuePaused, pending: speechQueue.length };
+}
 
 let duckedTabIds = [];
 let restoreTimer = null;
 
 // Cola de anuncios: se reproduce uno a la vez. La música se restaura solo
 // cuando la cola queda vacía, para que dos ventas seguidas no se pisen ni
-// dejen la música muteada.
+// dejen la música muteada. La cola y el estado de pausa viven en storage para
+// sobrevivir a que el service worker se duerma (MV3); 'speaking' es solo un
+// guard de reentrada de la instancia viva.
 let speaking = false;
-const speechQueue = [];
 
 // ── Alarmas ─────────────────────────────────────────────────────────────────
 
@@ -114,18 +134,25 @@ async function removeTimer(id) {
 // Offscreen reproduce un MP3 de Google Translate TTS (voz natural). Si falla,
 // cae a la voz del sistema (Web Speech). No depende de pestaña abierta.
 
-function enqueueSpeak(text) {
+async function enqueueSpeak(text) {
+  const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
   speechQueue.push(text);
+  await chrome.storage.local.set({ speechQueue });
   if (!speaking) processQueue();
 }
 
 async function processQueue() {
+  if (speaking) return;                           // ya hay un anuncio en curso
+  const { queuePaused = false, speechQueue = [] } =
+    await chrome.storage.local.get(['queuePaused', 'speechQueue']);
+  if (queuePaused) return;                         // en pausa: los avisos esperan
   if (speechQueue.length === 0) {
     await restoreVolume();                        // todo dicho → recuperar música
     return;
   }
   speaking = true;
   const text = speechQueue.shift();
+  await chrome.storage.local.set({ speechQueue });
   try {
     await ensureOffscreen();
     await duckVolume();                           // baja música otras pestañas
