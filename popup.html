@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Manillas Timer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      width: 340px;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: .02em;
+    }
+
+    .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #22c55e;
+      flex-shrink: 0;
+    }
+
+    #count {
+      margin-left: auto;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .empty {
+      text-align: center;
+      color: #475569;
+      font-size: 13px;
+      padding: 28px 0;
+    }
+
+    /* Timer card */
+    .timer {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-left: 3px solid transparent;
+    }
+    .timer.ok      { border-color: #3b82f6; }
+    .timer.warning { border-color: #f59e0b; }
+    .timer.expired { border-color: #ef4444; opacity: .75; }
+
+    .timer-info { flex: 1; min-width: 0; }
+
+    .timer-top {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .timer-family {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: #334155;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+
+    .timer-countdown {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .03em;
+      line-height: 1;
+    }
+    .timer.ok      .timer-countdown { color: #93c5fd; }
+    .timer.warning .timer-countdown { color: #fbbf24; }
+    .timer.expired .timer-countdown { color: #f87171; }
+
+    .timer-detail {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 3px;
+    }
+
+    .btn-del {
+      background: none;
+      border: 1px solid #334155;
+      color: #64748b;
+      border-radius: 6px;
+      width: 28px; height: 28px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn-del:hover {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="dot"></div>
+    <h1>Manillas Timer</h1>
+    <span id="count"></span>
+  </header>
+  <div id="list"></div>
+  <footer style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;display:flex;gap:6px;">
+    <button id="btn-test-1h" class="btn-test">▶ Test 1h</button>
+    <button id="btn-test-2h" class="btn-test">▶ Test 2h</button>
+    <button id="btn-clear"   class="btn-test btn-danger">✕ Limpiar todo</button>
+  </footer>
+  <button id="btn-test-voice" class="btn-test" style="width:100%;margin-top:6px;">🔊 Probar voz ahora</button>
+  <style>
+    .btn-test {
+      flex: 1; padding: 5px 0; border-radius: 6px; cursor: pointer; font-size: 11px;
+      background: #1e293b; border: 1px solid #334155; color: #94a3b8;
+    }
+    .btn-test:hover { background: #334155; color: #e2e8f0; }
+    .btn-danger:hover { background: #7f1d1d; border-color: #ef4444; color: #fca5a5; }
+  </style>
+  <script src="popup.js"></script>
+</body>
+</html>

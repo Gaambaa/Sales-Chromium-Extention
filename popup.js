@@ -1,0 +1,121 @@
+const listEl  = document.getElementById('list');
+const countEl = document.getElementById('count');
+
+let timers = {};
+
+// ── Carga inicial ────────────────────────────────────────────────────────────
+
+async function load() {
+  const data = await chrome.storage.local.get('timers');
+  timers = data.timers || {};
+  render();
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function render() {
+  const now     = Date.now();
+  const entries = Object.values(timers).sort((a, b) => a.endTime - b.endTime);
+
+  const active = entries.filter(t => !t.expired).length;
+  countEl.textContent = entries.length
+    ? `${active} activo${active !== 1 ? 's' : ''} / ${entries.length} total`
+    : '';
+
+  if (entries.length === 0) {
+    listEl.innerHTML = '<p class="empty">Sin temporizadores activos</p>';
+    return;
+  }
+
+  listEl.innerHTML = entries.map(t => {
+    const remaining = t.endTime - now;
+    const state     = t.expired || remaining <= 0 ? 'expired'
+                    : remaining <= 10 * 60 * 1000   ? 'warning'
+                    : 'ok';
+    const display   = state === 'expired' ? 'VENCIDO' : fmtMs(remaining);
+    const endStr    = new Date(t.endTime).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const startStr  = new Date(t.startTime).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const durLabel  = t.duration % 60 === 0 ? `${t.duration / 60}h` : `${t.duration}min`;
+
+    return `
+      <div class="timer ${state}">
+        <div class="timer-info">
+          <div class="timer-top">
+            <span class="timer-family">${esc(t.family)}</span>
+            <span class="badge">${durLabel}</span>
+          </div>
+          <div class="timer-countdown">${display}</div>
+          <div class="timer-detail">${startStr} → ${endStr}</div>
+        </div>
+        <button class="btn-del" data-id="${t.id}" title="Eliminar">✕</button>
+      </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.btn-del').forEach(btn => {
+    btn.addEventListener('click', () => deleteTimer(btn.dataset.id));
+  });
+}
+
+function fmtMs(ms) {
+  if (ms <= 0) return '00:00';
+  const s   = Math.floor(ms / 1000);
+  const h   = Math.floor(s / 3600);
+  const m   = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const p   = n => String(n).padStart(2, '0');
+  return h > 0 ? `${p(h)}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// ── Acciones ─────────────────────────────────────────────────────────────────
+
+async function deleteTimer(id) {
+  await chrome.runtime.sendMessage({ type: 'delete_timer', id });
+  delete timers[id];
+  render();
+}
+
+// ── Actualizaciones en tiempo real ───────────────────────────────────────────
+
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.timers) {
+    timers = changes.timers.newValue || {};
+    render();
+  }
+});
+
+// ── Botones de prueba ────────────────────────────────────────────────────────
+
+document.getElementById('btn-test-1h').addEventListener('click', () => {
+  // Simula 1 manilla de 1h con timer de 2 min reales (ignora offset de 5 min)
+  chrome.runtime.sendMessage({ type: 'test_sale', duration: 60, family: 'Familia Prueba Uno' });
+});
+
+document.getElementById('btn-test-2h').addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'test_sale', duration: 120, family: 'Familia Prueba Dos' });
+});
+
+document.getElementById('btn-clear').addEventListener('click', async () => {
+  await chrome.storage.local.set({ timers: {} });
+  timers = {};
+  render();
+});
+
+// Prueba de voz directa con Google TTS — funciona en Linux también (audio MP3)
+document.getElementById('btn-test-voice').addEventListener('click', () => {
+  const text = 'Atención García, les queda 10 minutos de tiempo';
+  const url  = 'https://translate.google.com/translate_tts'
+             + '?ie=UTF-8&client=tw-ob&tl=es&q=' + encodeURIComponent(text);
+  const audio = new Audio(url);
+  audio.onerror = () => console.error('[ManillasTimer] Google TTS falló (¿internet?)');
+  audio.play().catch(e => console.error('[ManillasTimer] play falló:', e));
+});
+
+load();
+setInterval(render, 1000);

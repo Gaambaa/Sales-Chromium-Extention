@@ -1,0 +1,12 @@
+# Empaquetado
+*.zip
+
+# SO / editores
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Herramientas de agente
+.claude/

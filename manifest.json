@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Manillas Timer",
+  "version": "1.0.0",
+  "description": "Intercepta ventas de manillas y gestiona temporizadores con anuncios de voz",
+  "permissions": ["storage", "alarms", "offscreen", "tabs"],
+  "host_permissions": [
+    "https://tu-dominio.example.com/*",
+    "https://translate.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://tu-dominio.example.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Manillas Timer"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["injected.js"],
+      "matches": ["https://tu-dominio.example.com/*"]
+    }
+  ]
+}
