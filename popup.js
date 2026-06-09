@@ -152,5 +152,68 @@ document.getElementById('btn-test-voice').addEventListener('click', () => {
   audio.play().catch(e => console.error('[ManillasTimer] play falló:', e));
 });
 
+// ── Plantillas de anuncios ────────────────────────────────────────────────────
+// Frases reutilizables con un hueco "{}" donde se inserta el nombre del cliente,
+// niño o familia. Se reproducen por la misma voz TTS, sin entrar a Translate.
+
+const tplSelect  = document.getElementById('tpl-select');
+const tplName    = document.getElementById('tpl-name');
+const tplManager = document.getElementById('tpl-manager');
+const tplNew     = document.getElementById('tpl-new');
+const tplList    = document.getElementById('tpl-list');
+
+let templates = [];
+
+async function loadTemplates() {
+  const data = await chrome.storage.local.get('templates');
+  templates = data.templates || [];
+  renderTemplates();
+}
+
+function renderTemplates() {
+  tplSelect.innerHTML = templates.length
+    ? templates.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')
+    : '<option value="">— Sin plantillas, crea una —</option>';
+
+  tplList.innerHTML = templates.map((t, i) =>
+    `<li><span class="tpl-text" title="${esc(t)}">${esc(t)}</span>` +
+    `<button class="tpl-del" data-i="${i}" title="Borrar">✕</button></li>`
+  ).join('');
+
+  tplList.querySelectorAll('.tpl-del').forEach(b =>
+    b.addEventListener('click', () => deleteTemplate(Number(b.dataset.i)))
+  );
+}
+
+async function deleteTemplate(i) {
+  templates.splice(i, 1);
+  await chrome.storage.local.set({ templates });
+  renderTemplates();
+}
+
+document.getElementById('btn-manage-tpl').addEventListener('click', () => {
+  tplManager.style.display = tplManager.style.display === 'none' ? 'block' : 'none';
+});
+
+document.getElementById('btn-add-tpl').addEventListener('click', async () => {
+  const text = tplNew.value.trim();
+  if (!text) return;
+  templates.push(text);
+  await chrome.storage.local.set({ templates });
+  tplNew.value = '';
+  renderTemplates();
+});
+
+document.getElementById('btn-announce').addEventListener('click', () => {
+  if (tplSelect.value === '') return;
+  const tpl = templates[Number(tplSelect.value)];
+  if (!tpl) return;
+  const name = tplName.value.trim();
+  const text = tpl.includes('{}') ? tpl.replace(/\{\}/g, name) : tpl;
+  chrome.runtime.sendMessage({ type: 'announce', text });
+  tplName.value = '';
+});
+
 load();
+loadTemplates();
 setInterval(render, 1000);

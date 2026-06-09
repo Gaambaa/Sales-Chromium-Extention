@@ -137,6 +137,24 @@
   </header>
   <div id="list"></div>
   <button id="btn-hold" class="btn-hold" style="width:100%;margin-top:10px;">⏸ Pausar avisos</button>
+
+  <section id="announce" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
+    <div class="sec-head">
+      <span class="sec-title">📢 Anuncio</span>
+      <button id="btn-manage-tpl" class="link-btn">Plantillas</button>
+    </div>
+    <select id="tpl-select" class="inp"></select>
+    <input id="tpl-name" class="inp" placeholder="Nombre (cliente / niño / familia)" />
+    <button id="btn-announce" class="btn-hold" style="width:100%;margin-top:6px;">🔊 Anunciar</button>
+
+    <div id="tpl-manager" style="display:none;margin-top:10px;">
+      <textarea id="tpl-new" class="inp" rows="2"
+        placeholder="Nueva plantilla. Usa {} donde va el nombre. Ej: Feliz cumpleaños {}, te deseamos un gran día."></textarea>
+      <button id="btn-add-tpl" class="btn-test" style="width:100%;margin-top:4px;">+ Guardar plantilla</button>
+      <ul id="tpl-list"></ul>
+    </div>
+  </section>
+
   <footer style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;display:flex;gap:6px;">
     <button id="btn-test-1h"    class="btn-test">▶ Test 1h</button>
     <button id="btn-test-2h"    class="btn-test">▶ Test 2h</button>
@@ -159,6 +177,24 @@
     .btn-hold.active {
       background: #78350f; border-color: #f59e0b; color: #fde68a;
     }
+    .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .sec-title { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+    .link-btn {
+      background: none; border: none; color: #60a5fa; font-size: 11px; cursor: pointer; padding: 0;
+    }
+    .link-btn:hover { color: #93c5fd; text-decoration: underline; }
+    .inp {
+      width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; font-size: 12px;
+      border-radius: 6px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; font-family: inherit;
+    }
+    .inp:focus { outline: none; border-color: #60a5fa; }
+    #tpl-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    #tpl-list li {
+      display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8;
+      padding: 4px 0; border-top: 1px solid #1e293b;
+    }
+    #tpl-list .tpl-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tpl-list .tpl-del { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 12px; }
   </style>
   <script src="popup.js"></script>
 </body>

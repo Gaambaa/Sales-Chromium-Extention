@@ -19,6 +19,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'delete_timer') removeTimer(msg.id);
   if (msg.type === 'test_sale')    createTestTimer(msg.duration, msg.family);
   if (msg.type === 'speak_done')   onSpeakDone();
+  if (msg.type === 'announce')     enqueueSpeak(msg.text);
 
   // Pausa/reanuda la cola de avisos (botón del popup). Mientras está en pausa,
   // los avisos se acumulan sin sonar; al reanudar se reproducen los pendientes.
