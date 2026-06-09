@@ -58,14 +58,39 @@ async function clearExpired() {
 }
 
 // Badge del ícono: avisa que la cola está EN PAUSA aunque el popup esté cerrado.
-// Muestra el nº de pendientes (o ❚❚ si no hay) sobre fondo naranja; vacío si activa.
+// En pausa, parpadea (aparece/desaparece) sobre fondo naranja mostrando el nº de
+// pendientes (o "II" si no hay). Nota MV3: si el service worker se suspende, el badge
+// queda fijo naranja y el parpadeo se reanuda cuando el worker despierta.
+let blinkTimer = null;
+let blinkOn = true;
+let pausedBadgeText = 'II';
+
+function startBlink() {
+  if (blinkTimer !== null) return;
+  blinkOn = true;
+  chrome.action.setBadgeText({ text: pausedBadgeText });
+  blinkTimer = setInterval(() => {
+    blinkOn = !blinkOn;
+    chrome.action.setBadgeText({ text: blinkOn ? pausedBadgeText : '' });
+  }, 600);
+}
+
+function stopBlink() {
+  if (blinkTimer !== null) {
+    clearInterval(blinkTimer);
+    blinkTimer = null;
+  }
+}
+
 async function updateBadge() {
   const { queuePaused = false, speechQueue = [] } =
     await chrome.storage.local.get(['queuePaused', 'speechQueue']);
   if (queuePaused) {
+    pausedBadgeText = speechQueue.length ? String(speechQueue.length) : 'II';
     await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
-    await chrome.action.setBadgeText({ text: speechQueue.length ? String(speechQueue.length) : '❚❚' });
+    startBlink();
   } else {
+    stopBlink();
     await chrome.action.setBadgeText({ text: '' });
   }
 }

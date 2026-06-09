@@ -57,8 +57,6 @@ tu propio sitio:
 
 ## Otros controles (popup)
 
-- **📌 Fijar ventana** — abre el popup en una ventana flotante que no se cierra sola al
-  perder el foco; útil para dejarlo a la vista durante el turno.
 - **✕ Limpiar vencidos** — borra solo los temporizadores ya vencidos (no toca los activos).
 - **🔊 Probar voz ahora** — reproduce una frase de prueba para verificar el audio.
 
@@ -121,7 +119,5 @@ The extension ships with **placeholder** values. Edit these files with your own 
 
 ## Other controls (popup)
 
-- **📌 Pin window** — opens the popup as a floating window that doesn't close when it
-  loses focus; handy to keep it visible during a shift.
 - **✕ Clear expired** — removes only the already-expired timers (leaves active ones).
 - **🔊 Test voice** — plays a test phrase to check the audio.

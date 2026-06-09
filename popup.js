@@ -154,11 +154,6 @@ chrome.runtime.sendMessage({ type: 'get_queue_state' }, renderHold);
 
 // ── Controles del popup ───────────────────────────────────────────────────────
 
-// Abre el popup como ventana flotante que no se cierra al perder el foco.
-document.getElementById('btn-pin').addEventListener('click', () => {
-  chrome.windows.create({ url: 'popup.html', type: 'popup', width: 380, height: 620 });
-});
-
 // Borra solo los temporizadores vencidos (no toca los activos).
 document.getElementById('btn-clear-expired').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'clear_expired' });
