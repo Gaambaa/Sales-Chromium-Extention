@@ -19,7 +19,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'delete_timer') removeTimer(msg.id);
   if (msg.type === 'test_sale')    createTestTimer(msg.duration, msg.family);
   if (msg.type === 'speak_done')   onSpeakDone();
-  if (msg.type === 'announce')     enqueueSpeak(msg.text);
+  if (msg.type === 'announce')     enqueueSpeak(msg.text, { priority: true });
+  if (msg.type === 'dequeue')      dequeue(msg.id);
 
   // Pausa/reanuda la cola de avisos (botón del popup). Mientras está en pausa,
   // los avisos se acumulan sin sonar; al reanudar se reproducen los pendientes.
@@ -135,11 +136,22 @@ async function removeTimer(id) {
 // Offscreen reproduce un MP3 de Google Translate TTS (voz natural). Si falla,
 // cae a la voz del sistema (Web Speech). No depende de pestaña abierta.
 
-async function enqueueSpeak(text) {
+// priority=true encola al frente: el anuncio será el siguiente en sonar, pero
+// sin cortar el que ya esté reproduciéndose.
+// Cada ítem es { id, text } para poder mostrarlo y eliminarlo desde el popup.
+async function enqueueSpeak(text, { priority = false } = {}) {
+  const item = { id: uid(), text };
   const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
-  speechQueue.push(text);
+  if (priority) speechQueue.unshift(item);
+  else          speechQueue.push(item);
   await chrome.storage.local.set({ speechQueue });
   if (!speaking) processQueue();
+}
+
+// Quita un ítem pendiente de la cola (botón ✕ del popup).
+async function dequeue(id) {
+  const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
+  await chrome.storage.local.set({ speechQueue: speechQueue.filter(it => it.id !== id) });
 }
 
 async function processQueue() {
@@ -148,12 +160,13 @@ async function processQueue() {
     await chrome.storage.local.get(['queuePaused', 'speechQueue']);
   if (queuePaused) return;                         // en pausa: los avisos esperan
   if (speechQueue.length === 0) {
+    await chrome.storage.local.set({ nowSpeaking: null });
     await restoreVolume();                        // todo dicho → recuperar música
     return;
   }
   speaking = true;
-  const text = speechQueue.shift();
-  await chrome.storage.local.set({ speechQueue });
+  const item = speechQueue.shift();
+  await chrome.storage.local.set({ speechQueue, nowSpeaking: item });
   try {
     await ensureOffscreen();
     await duckVolume();                           // baja música otras pestañas
@@ -162,7 +175,7 @@ async function processQueue() {
     // Seguro: si el anuncio no avisa fin (error), pasa al siguiente tras 30s
     clearTimeout(restoreTimer);
     restoreTimer = setTimeout(onSpeakDone, 30000);
-    chrome.runtime.sendMessage({ type: 'speak', target: 'offscreen', text });
+    chrome.runtime.sendMessage({ type: 'speak', target: 'offscreen', text: item.text });
   } catch (e) {
     console.error('[ManillasTimer] speak error:', e);
     onSpeakDone();
@@ -170,9 +183,10 @@ async function processQueue() {
 }
 
 // Anuncio actual terminó (o falló): reproduce el siguiente, o restaura la música.
-function onSpeakDone() {
+async function onSpeakDone() {
   clearTimeout(restoreTimer);
   speaking = false;
+  await chrome.storage.local.set({ nowSpeaking: null });
   processQueue();
 }
 

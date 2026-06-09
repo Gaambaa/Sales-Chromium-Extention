@@ -2,6 +2,8 @@ const listEl  = document.getElementById('list');
 const countEl = document.getElementById('count');
 
 let timers = {};
+let voiceQueue = [];   // anuncios/avisos pendientes (storage 'speechQueue')
+let nowSpeaking = null; // ítem que suena ahora (storage 'nowSpeaking')
 
 // ── Carga inicial ────────────────────────────────────────────────────────────
 
@@ -22,12 +24,12 @@ function render() {
     ? `${active} activo${active !== 1 ? 's' : ''} / ${entries.length} total`
     : '';
 
-  if (entries.length === 0) {
-    listEl.innerHTML = '<p class="empty">Sin temporizadores activos</p>';
-    return;
-  }
+  // Filas de voz (lo que suena + anuncios/avisos en cola) van arriba de la lista.
+  const voiceRows = [];
+  if (nowSpeaking) voiceRows.push(voiceCard(nowSpeaking, true));
+  for (const it of voiceQueue) voiceRows.push(voiceCard(it, false));
 
-  listEl.innerHTML = entries.map(t => {
+  const timerRows = entries.map(t => {
     const remaining = t.endTime - now;
     const state     = t.expired || remaining <= 0 ? 'expired'
                     : remaining <= 10 * 60 * 1000   ? 'warning'
@@ -49,11 +51,35 @@ function render() {
         </div>
         <button class="btn-del" data-id="${t.id}" title="Eliminar">✕</button>
       </div>`;
-  }).join('');
+  });
+
+  if (voiceRows.length === 0 && timerRows.length === 0) {
+    listEl.innerHTML = '<p class="empty">Sin temporizadores activos</p>';
+    return;
+  }
+
+  listEl.innerHTML = voiceRows.join('') + timerRows.join('');
 
   listEl.querySelectorAll('.btn-del').forEach(btn => {
     btn.addEventListener('click', () => deleteTimer(btn.dataset.id));
   });
+  listEl.querySelectorAll('.vq-del').forEach(b => {
+    b.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'dequeue', id: b.dataset.id }));
+  });
+}
+
+// Fila de un ítem de voz dentro de la lista principal.
+function voiceCard(item, isNow) {
+  return `
+    <div class="timer voice${isNow ? ' speaking' : ''}">
+      <div class="timer-info">
+        <div class="timer-top">
+          <span class="timer-family">🔊 ${esc(item.text)}</span>
+          <span class="badge">${isNow ? 'sonando' : 'en cola'}</span>
+        </div>
+      </div>
+      ${isNow ? '' : `<button class="vq-del" data-id="${item.id}" title="Quitar de la cola">✕</button>`}
+    </div>`;
 }
 
 function fmtMs(ms) {
@@ -91,7 +117,21 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.queuePaused || changes.speechQueue) {
     chrome.runtime.sendMessage({ type: 'get_queue_state' }, renderHold);
   }
+  if (changes.speechQueue) voiceQueue  = changes.speechQueue.newValue || [];
+  if (changes.nowSpeaking) nowSpeaking = changes.nowSpeaking.newValue || null;
+  if (changes.speechQueue || changes.nowSpeaking) render();
 });
+
+// ── Cola de voz (lo que suena + pendientes) ───────────────────────────────────
+// Se cachea aquí y se pinta dentro de la lista principal en render().
+
+async function loadVoiceState() {
+  const { nowSpeaking: ns = null, speechQueue = [] } =
+    await chrome.storage.local.get(['nowSpeaking', 'speechQueue']);
+  nowSpeaking = ns;
+  voiceQueue  = speechQueue;
+  render();
+}
 
 // ── Pausa de la cola de avisos ────────────────────────────────────────────────
 
@@ -216,4 +256,5 @@ document.getElementById('btn-announce').addEventListener('click', () => {
 
 load();
 loadTemplates();
+loadVoiceState();
 setInterval(render, 1000);

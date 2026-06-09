@@ -127,6 +127,26 @@
       border-color: #ef4444;
       color: #fff;
     }
+
+    /* Fila de voz (anuncio / aviso) dentro de la lista */
+    .timer.voice { border-color: #14b8a6; }
+    .timer.voice.speaking { border-color: #34d399; background: #134e4a; }
+    .timer.voice .badge { background: #0f766e; color: #ccfbf1; }
+    .vq-del {
+      background: none;
+      border: 1px solid #334155;
+      color: #64748b;
+      border-radius: 6px;
+      width: 28px; height: 28px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .vq-del:hover { background: #ef4444; border-color: #ef4444; color: #fff; }
   </style>
 </head>
 <body>

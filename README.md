@@ -39,6 +39,20 @@ tu propio sitio:
 2. Activa **Modo de desarrollador**.
 3. **Cargar descomprimida** → selecciona esta carpeta.
 
+## Funciones del popup
+
+- **Cola de voz** — los avisos de los temporizadores y los anuncios manuales pasan por
+  una sola cola: suenan de a uno, sin pisarse, y la música de otras pestañas se restaura
+  cuando la cola se vacía. Se ve dentro de la lista (filas con 🔊) y puedes quitar un
+  ítem pendiente con ✕.
+- **⏸ Pausar avisos** — pausa la cola: los avisos se acumulan sin sonar (útil para poner
+  música o un anuncio propio sin que un aviso lo interrumpa). Al reanudar suenan los
+  pendientes en orden.
+- **📢 Anuncio** — reproduce un anuncio de voz a partir de una plantilla, sin entrar a
+  Google Translate. Las plantillas se crean en el gestor ("Plantillas") y pueden incluir
+  el marcador `{}` donde se inserta el nombre del cliente/niño/familia. El anuncio salta
+  al frente de la cola (suena enseguida) sin cortar lo que ya esté sonando.
+
 ## Botones de prueba (popup)
 
 - **Test 1h / Test 2h** — crea un temporizador de prueba (2 min reales, aviso al minuto).
@@ -86,6 +100,21 @@ The extension ships with **placeholder** values. Edit these files with your own 
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
 3. **Load unpacked** → select this folder.
+
+## Popup features
+
+- **Voice queue** — timer warnings and manual announcements share a single queue: they
+  play one at a time without overlapping, and other tabs' audio is restored once the
+  queue empties. It shows inside the list (rows with 🔊) and you can remove a pending
+  item with ✕.
+- **⏸ Pause warnings** — pauses the queue: warnings pile up without playing (handy for
+  playing music or your own announcement without a warning cutting in). On resume the
+  pending ones play in order.
+- **📢 Announcement** — plays a voice announcement from a template, without opening
+  Google Translate. Templates are created in the manager ("Plantillas") and may include
+  the `{}` marker where the customer/child/family name is inserted. The announcement
+  jumps to the front of the queue (plays right away) without cutting off whatever is
+  already playing.
 
 ## Test buttons (popup)
 
