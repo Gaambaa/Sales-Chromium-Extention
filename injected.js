@@ -9,6 +9,7 @@
 
   const METHODS = ['POST', 'PUT', 'PATCH'];
   const MSG = 'SALES_TIMER_REQUEST';
+  const MSG_REJECTED = 'SALES_TIMER_REJECTED';
 
   // Cuerpo → { campo: [valores] }. Formularios conservan el nombre del campo tal
   // cual (ej. "ids[]"); en JSON los objetos anidados se unen con "." y las listas
@@ -44,14 +45,23 @@
     return {};   // Blob, ArrayBuffer, etc.: no se lee
   }
 
-  function report(method, url, status, fields) {
-    if (!Object.keys(fields).length) return;
-    window.postMessage({ type: MSG, method, url: String(new URL(url, location.href)), status, fields }, '*');
+  // Se avisa APENAS se envía: si el sistema recarga la página o pasa al ticket tras
+  // vender, la respuesta llega con la página cerrada y esperarla perdía la venta.
+  // Si el servidor responde con error (400 o más), se avisa el rechazo con el mismo
+  // id y el background borra lo que creó. Sin respuesta (página cerrada, red) se deja.
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+  function report(reqId, method, url, fields) {
+    if (!Object.keys(fields).length) return false;
+    window.postMessage({ type: MSG, reqId, method, url: String(new URL(url, location.href)), fields }, '*');
+    return true;
+  }
+  function reportRejected(reqId, status) {
+    window.postMessage({ type: MSG_REJECTED, reqId, status }, '*');
   }
 
   // ── fetch ────────────────────────────────────────────────────────────────
-  // El cuerpo se lee ANTES de enviar (después queda consumido), pero se avisa
-  // recién con la respuesta: una venta rechazada (status ≥ 400) no arranca nada.
+  // El cuerpo se lee ANTES de enviar (después queda consumido).
 
   function readFetchBody(req, opts) {
     if (opts.body != null) return Promise.resolve(fieldsFromBody(opts.body));
@@ -70,13 +80,13 @@
     const method = String(opts.method || (req instanceof Request ? req.method : 'GET')).toUpperCase();
     if (!METHODS.includes(method)) return origFetch.apply(this, args);
 
-    const url  = req instanceof Request ? req.url : String(req);
-    const body = readFetchBody(req, opts);
+    const url   = req instanceof Request ? req.url : String(req);
+    const reqId = newId();
+    const sent  = readFetchBody(req, opts).then(fields => report(reqId, method, url, fields));
     const p = origFetch.apply(this, args);
     p.then(res => {
-      if (res.status >= 400) return;
-      body.then(fields => report(method, url, res.status, fields));
-    }, () => { /* error de red: no hubo venta */ });
+      if (res.status >= 400) sent.then(ok => { if (ok) reportRejected(reqId, res.status); });
+    }, () => { /* sin respuesta: se deja */ });
     return p;
   };
 
@@ -93,11 +103,12 @@
 
   XMLHttpRequest.prototype.send = function (body) {
     if (METHODS.includes(this._stMethod)) {
-      const fields = fieldsFromBody(body);
-      const method = this._stMethod, url = this._stUrl;
-      this.addEventListener('loadend', () => {
-        if (this.status > 0 && this.status < 400) report(method, url, this.status, fields);
-      });
+      const reqId = newId();
+      if (report(reqId, this._stMethod, this._stUrl, fieldsFromBody(body))) {
+        this.addEventListener('loadend', () => {
+          if (this.status >= 400) reportRejected(reqId, this.status);   // 0 = sin respuesta: se deja
+        });
+      }
     }
     return origSend.call(this, body);
   };

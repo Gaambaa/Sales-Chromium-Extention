@@ -1,7 +1,8 @@
-// Content script en mundo aislado: recibe de injected.js los envíos que el servidor
-// aceptó y los pasa al background:
+// Content script en mundo aislado: recibe de injected.js los envíos de la página
+// (apenas se envían) y los pasa al background:
 //  - si coinciden con la venta configurada → 'new_sale'
 //  - si está activo "Aprender venta" → 'capture' (para elegirla en Opciones)
+// Si el servidor después rechaza el envío → 'request_rejected' (borra lo creado).
 (function () {
   'use strict';
   let cfg = null;
@@ -15,6 +16,10 @@
   window.addEventListener('message', async (event) => {
     if (event.source !== window) return;
     const d = event.data;
+    if (d && d.type === 'SALES_TIMER_REJECTED' && d.reqId) {
+      chrome.runtime.sendMessage({ type: 'request_rejected', reqId: d.reqId });
+      return;
+    }
     if (!d || d.type !== 'SALES_TIMER_REQUEST' || !d.fields) return;
     if (!cfg) await load();
 
@@ -24,7 +29,7 @@
     if (cfg.learning) {
       chrome.runtime.sendMessage({
         type: 'capture',
-        req: { method: d.method, path, status: d.status, fields: shorten(d.fields) },
+        req: { reqId: d.reqId, method: d.method, path, fields: shorten(d.fields) },
       });
     }
 
@@ -35,7 +40,7 @@
 
     const ids  = d.fields[cfg.idsField] || [];
     const name = (d.fields[cfg.nameField] || [])[0] || '';
-    if (ids.length) chrome.runtime.sendMessage({ type: 'new_sale', ids, sale_note: name });
+    if (ids.length) chrome.runtime.sendMessage({ type: 'new_sale', ids, sale_note: name, saleId: d.reqId });
   });
 
   // Para mostrar en Opciones: máx. 40 campos y 20 valores de 120 caracteres.
