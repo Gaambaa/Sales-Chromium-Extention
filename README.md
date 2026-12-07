@@ -1,123 +1,138 @@
 # Sales Timer — Chromium Extension
 
-Extensión de Chromium (Manifest V3) para negocios que venden **sesiones de tiempo
-limitado**: alquiler por horas, salas de juego, áreas de experiencias, parqueaderos,
-karaoke, canchas, etc. Detecta la venta directamente en tu aplicación web, arranca
-un temporizador por la duración comprada y **avisa por voz al cliente** cuando le
-quedan 10 minutos y de nuevo cuando su tiempo termina.
+[English below](#sales-timer--chromium-extension-english)
 
-La voz usa el TTS de Google Translate (voz natural, MP3) reproducida desde un
-documento *offscreen*, así que funciona sin tener una pestaña abierta. Mientras suena
-el aviso, silencia el audio de las demás pestañas y luego lo restaura.
+Extensión de Chromium (Manifest V3) para negocios que venden **tiempo**: parques de
+juegos, salas de juego, alquiler por horas, karaoke, canchas, parqueos. Detecta la
+venta en tu sistema web, arranca un temporizador por el tiempo comprado y **avisa por
+voz al cliente** cuando le quedan pocos minutos y cuando se le acaba el tiempo.
 
-## Cómo funciona
-
-1. `content.js` inyecta `injected.js` en la página de tu sistema de ventas.
-2. `injected.js` engancha `fetch` y `XMLHttpRequest` y detecta el POST de venta (por
-   la ruta `SALE_PATH`), leyendo los IDs de producto y la nota/nombre de la venta.
-3. `background.js` mapea cada ID de producto a una duración y programa las alarmas.
-4. Al saltar la alarma, reproduce el aviso de voz.
-
-## Configuración (obligatoria antes de usar)
-
-La extensión viene con valores **placeholder**. Edita estos archivos con los datos de
-tu propio sitio:
-
-1. **`manifest.json`** — reemplaza `https://tu-dominio.example.com/*` (aparece en
-   `host_permissions`, `content_scripts.matches` y `web_accessible_resources`) por el
-   dominio de tu aplicación.
-2. **`injected.js`** — cambia `SALE_PATH` (`/tu-endpoint/de-venta`) por la ruta del
-   endpoint que procesa la venta en tu sitio. El código espera un POST con campos
-   `ids[]` (IDs de producto) y `sale_note` (nombre/nota); ajústalos si tu app usa
-   otros nombres.
-3. **`background.js`** — en `PRODUCT_DURATIONS`, reemplaza los UUID placeholder por los
-   IDs reales de tus productos y su duración en minutos.
+Funciona con casi cualquier sistema de ventas web, sin tocar código: le enseñas cuál
+es la venta haciendo una venta de prueba.
 
 ## Instalar
 
-1. Abre `chrome://extensions`.
-2. Activa **Modo de desarrollador**.
-3. **Cargar descomprimida** → selecciona esta carpeta.
+1. Descarga o clona este repo.
+2. Abre `chrome://extensions` y activa **Modo de desarrollador**.
+3. **Cargar descomprimida** → elige esta carpeta. Se abre la página de **Opciones**.
 
-## Funciones del popup
+Necesita Chrome (o Edge, Brave…) 116 o superior.
 
-- **Cola de voz** — los avisos de los temporizadores y los anuncios manuales pasan por
-  una sola cola: suenan de a uno, sin pisarse, y la música de otras pestañas se restaura
-  cuando la cola se vacía. Se ve dentro de la lista (filas con 🔊) y puedes quitar un
-  ítem pendiente con ✕.
-- **⏸ Pausar avisos** — pausa la cola: los avisos se acumulan sin sonar (útil para poner
-  música o un anuncio propio sin que un aviso lo interrumpa). Al reanudar suenan los
-  pendientes en orden. Mientras está en pausa, el ícono de la extensión muestra un badge
-  naranja (con el nº de pendientes) y el popup muestra un aviso, para no olvidar que está
-  pausada.
-- **📢 Anuncio** — reproduce un anuncio de voz a partir de una plantilla, sin entrar a
-  Google Translate. Las plantillas se crean en el gestor ("Plantillas") y pueden incluir
-  el marcador `{}` donde se inserta el nombre del cliente/niño/familia. El anuncio salta
-  al frente de la cola (suena enseguida) sin cortar lo que ya esté sonando.
+## Configurar (página de Opciones)
 
-## Otros controles (popup)
+1. **Sistema de ventas**: escribe la dirección de tu sistema
+   (ej. `https://ventas.minegocio.com`) y pulsa **Conectar**. Chrome pide permiso solo
+   para ese sitio.
+2. **Detectar la venta**: pulsa **Aprender venta**, recarga la pestaña de tu sistema y
+   haz una venta. La extensión muestra los envíos que hizo la página; pulsa **Esta es la
+   venta** en el correcto. Adivina sola el campo de los IDs de producto y el del nombre
+   del cliente; puedes corregirlos.
+3. **Productos con tiempo**: los IDs que llegaron en la venta de prueba aparecen como
+   sugerencias; agrégalos y pon los minutos de cada uno.
+4. **Tiempos**: cuántos minutos después de la venta arranca el tiempo, cuánto antes de
+   vencer se avisa y cuánto suma el botón de extender.
+5. **Horario de cierre** (opcional): desde qué hora todo vence al cierre, la última hora
+   para vender o extender y la hora de cierre.
+6. **Mensajes de voz**: los textos de los avisos, con `{nombre}` y `{min}`. El botón ▶
+   los prueba.
 
-- **✕ Limpiar vencidos** — borra solo los temporizadores ya vencidos (no toca los activos).
-- **🔊 Probar voz ahora** — reproduce una frase de prueba para verificar el audio.
+La venta se detecta en los envíos `fetch` y `XMLHttpRequest` del sistema (formulario,
+`multipart` o JSON). El temporizador se crea **solo si el servidor acepta la venta**:
+si responde con error (400 o más), no arranca.
+
+## Popup
+
+| Control | Qué hace |
+|---|---|
+| **+1h** (en cada temporizador) | Extiende el tiempo. Suma **desde la hora en que venció, no desde ahora**: si venció a las 19:00 y pagan a las 19:20, el nuevo final es 20:00. El rato que se quedaron jugando cuenta. El monto se configura. |
+| ✏️ | Corrige el nombre del cliente. Los avisos que faltan usan el nombre nuevo. |
+| ✕ | Borra el temporizador. |
+| ⏹ | Corta lo que está sonando y pasa al siguiente. |
+| ⏸ Pausar avisos | Los avisos se acumulan sin sonar y la música vuelve. El ícono parpadea naranja con el número de pendientes. |
+| ➕ Agregar manual | Para ventas fuera del sistema o para reponer una: nombre, hora de inicio (vacía = ahora) y un botón por cada duración de tus productos. |
+| 📢 Anunciar | Anuncio desde una plantilla. Usa `{}` donde va el nombre; si la plantilla lo lleva, pide el nombre antes de anunciar. |
+| 🎂 / 📣 Sonidos rápidos | Opcionales: pon `cumpleanos.mp3` y/o `pitido.mp3` en `sounds/` (ver `sounds/LEEME.txt`). |
+| ✕ Limpiar vencidos | Borra solo los vencidos. |
+| 🔊 Probar voz | Dice el aviso de prueba por la misma cola. |
+
+## Cómo suena
+
+- **Un solo audio a la vez.** Avisos, anuncios y canciones pasan por una cola. Los
+  anuncios y canciones van delante de los avisos automáticos, en el orden en que se
+  pidieron, sin cortar lo que ya está sonando. El pitido 📣 es la excepción: suena al
+  instante.
+- Mientras suena, se silencian las demás pestañas con audio (YouTube, Spotify…), y se
+  devuelven al vaciarse la cola o al pausarla.
+- Voz: Google Translate TTS (natural, sin API key). Los textos largos se dicen en
+  partes. Si Google no responde, usa la voz del sistema.
+- Si un audio se cuelga, se corta solo y sigue la cola. El estado vive en
+  `chrome.storage`, así que sobrevive a que Chrome duerma el service worker y a un
+  reinicio del navegador.
+
+## Archivos
+
+| Archivo | Rol |
+|---|---|
+| `manifest.json` | Permisos. El acceso al sistema de ventas es opcional y se pide desde Opciones. |
+| `config.js` | Valores por defecto y lectura de la configuración. |
+| `background.js` | Temporizadores, alarmas, cola de voz, registro de los scripts de captura. |
+| `injected.js` | Corre en la página del sistema (`world: MAIN`): engancha `fetch`/XHR. |
+| `bridge.js` | Content script aislado: reconoce la venta o la guarda en modo aprender. |
+| `offscreen.js` | Reproductor de audio (voz y sonidos). |
+| `popup.*`, `options.*` | Interfaz. |
 
 ---
 
 # Sales Timer — Chromium Extension (English)
 
-A Chromium extension (Manifest V3) for businesses that sell **time-limited sessions**:
-hourly rentals, game rooms, experience zones, parking, karaoke, courts, and so on. It
-detects the sale directly in your web app, starts a timer for the purchased duration,
-and **announces by voice to the customer** when 10 minutes are left and again when the
-time is up.
+A Chromium extension (Manifest V3) for businesses that sell **time**: play parks, game
+rooms, hourly rentals, karaoke, courts, parking. It detects the sale in your web-based
+POS, starts a timer for the purchased time and **announces by voice** to the customer
+when a few minutes are left and when time is up.
 
-Voice uses Google Translate TTS (natural MP3 voice) played from an *offscreen* document,
-so it works without an open tab. While the announcement plays it mutes other tabs and
-restores them afterward.
-
-## How it works
-
-1. `content.js` injects `injected.js` into your sales system's page.
-2. `injected.js` hooks `fetch` and `XMLHttpRequest` and detects the sale POST (by the
-   `SALE_PATH` route), reading the product IDs and the sale note/name.
-3. `background.js` maps each product ID to a duration and schedules the alarms.
-4. When an alarm fires, it plays the voice announcement.
-
-## Setup (required before use)
-
-The extension ships with **placeholder** values. Edit these files with your own data:
-
-1. **`manifest.json`** — replace `https://tu-dominio.example.com/*` (in
-   `host_permissions`, `content_scripts.matches`, and `web_accessible_resources`) with
-   your app's domain.
-2. **`injected.js`** — change `SALE_PATH` (`/tu-endpoint/de-venta`) to your site's sale
-   endpoint path. The code expects a POST with `ids[]` (product IDs) and `sale_note`
-   (name/note) fields; adjust them if your app uses other names.
-3. **`background.js`** — in `PRODUCT_DURATIONS`, replace the placeholder UUIDs with your
-   real product IDs and their duration in minutes.
+Works with almost any web POS without code changes: you teach it which request is the
+sale by making a test sale.
 
 ## Install
 
-1. Open `chrome://extensions`.
-2. Enable **Developer mode**.
-3. **Load unpacked** → select this folder.
+1. Download or clone this repo.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. **Load unpacked** → pick this folder. The **Options** page opens.
 
-## Popup features
+Requires Chrome (or Edge, Brave…) 116+.
 
-- **Voice queue** — timer warnings and manual announcements share a single queue: they
-  play one at a time without overlapping, and other tabs' audio is restored once the
-  queue empties. It shows inside the list (rows with 🔊) and you can remove a pending
-  item with ✕.
-- **⏸ Pause warnings** — pauses the queue: warnings pile up without playing (handy for
-  playing music or your own announcement without a warning cutting in). On resume the
-  pending ones play in order. While paused, the toolbar icon shows an orange badge (with
-  the pending count) and the popup shows a notice, so you don't forget it's paused.
-- **📢 Announcement** — plays a voice announcement from a template, without opening
-  Google Translate. Templates are created in the manager ("Plantillas") and may include
-  the `{}` marker where the customer/child/family name is inserted. The announcement
-  jumps to the front of the queue (plays right away) without cutting off whatever is
-  already playing.
+## Setup (Options page)
 
-## Other controls (popup)
+1. **Sales system**: enter your POS address and click **Connect**. Chrome asks for
+   permission for that site only.
+2. **Detect the sale**: click **Learn sale**, reload your POS tab and make a sale. The
+   requests the page sent are listed; click **This is the sale** on the right one. It
+   guesses the product-ID field and the customer-name field; you can edit them.
+3. **Timed products**: IDs seen in the test sale are suggested; add them and set minutes.
+4. **Times**: start delay after the sale, warning lead time, and how much the extend
+   button adds.
+5. **Closing hours** (optional): from what time everything ends at closing, the last time
+   to sell or extend, and closing time.
+6. **Voice messages**: announcement texts with `{nombre}` (name) and `{min}` (minutes).
 
-- **✕ Clear expired** — removes only the already-expired timers (leaves active ones).
-- **🔊 Test voice** — plays a test phrase to check the audio.
+Sales are detected in the POS's `fetch` and `XMLHttpRequest` calls (form, multipart or
+JSON). A timer is created **only if the server accepts the sale** (status below 400).
+
+## Popup
+
+- **+1h** on each timer extends it **from the previous end time, not from now**: if it
+  ended at 19:00 and they pay at 19:20, the new end is 20:00. The amount is configurable.
+- ✏️ rename · ✕ delete · ⏹ stop current audio · ⏸ pause announcements (other tabs'
+  audio comes back while paused; the icon blinks orange).
+- **Add manually**: name, optional start time, one button per product duration.
+- **Announce**: from templates with `{}` for the name; asks for the name if needed.
+- **Quick sounds** (optional): drop `cumpleanos.mp3` and/or `pitido.mp3` in `sounds/`.
+
+## Audio
+
+One audio at a time through a single queue; announcements and songs go ahead of
+automatic warnings in request order, without cutting what is playing (the 📣 beep is
+the exception). Other audible tabs are muted while it plays. Voice is Google Translate
+TTS, split into parts for long texts, with the system voice as fallback. A stuck audio is
+cut automatically. Queue state lives in `chrome.storage`, so it survives the service
+worker being suspended and browser restarts.
