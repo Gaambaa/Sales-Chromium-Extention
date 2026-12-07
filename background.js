@@ -7,6 +7,10 @@ const MIN = 60 * 1000;
 const SOUND_MAX_MS = 120 * 1000;   // canciones (cumpleaños dura ~58 s)
 const speakMaxMs = (text) => 20000 + String(text).length * 150;   // voz: según largo
 
+// Canción y sonido de "Llamar": el propio (subido en Ajustes) si hay; si no, el de
+// la carpeta sounds/.
+const SOUND_KEYS = { 'sounds/cumpleanos.mp3': 'cumple', 'sounds/pitido.mp3': 'beep' };
+
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
@@ -35,13 +39,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'clear_expired') clearExpired();
   if (msg.type === 'speak_done')   onSpeakDone(msg.id);
   if (msg.type === 'stop_current') stopCurrent();
-  if (msg.type === 'announce')     enqueueSpeak(msg.text, { priority: true });
-  if (msg.type === 'play_sound')   enqueueSpeak(msg.label, { priority: true, sound: msg.sound });
-  if (msg.type === 'play_beep')    beepNow(msg.sound);
   if (msg.type === 'dequeue')      dequeue(msg.id);
+  if (msg.type === 'reannounce')   reannounce(msg.id);
+  if (msg.type === 'restore_timer') restoreTimer(msg.timer);
+  // Anunciar: cada clic entra a la cola (se puede repetir un llamado sin esperar).
+  // Canción: si ya suena o está en cola, no se repite. Responden { added, position }.
+  if (msg.type === 'announce')   { enqueueSpeak(msg.text,  { priority: true }).then(r => sendResponse?.(r)); return true; }
+  if (msg.type === 'play_sound') { enqueueSpeak(msg.label, { priority: true, dedupe: true, sound: msg.sound }).then(r => sendResponse?.(r)); return true; }
+  if (msg.type === 'play_beep')  { const r = beepNow(msg.sound); sendResponse?.(r); return; }
   if (msg.type === 'capture')      saveCapture(msg.req);
 
-  // Pausa/reanuda la cola de avisos (botón del popup). Mientras está en pausa,
+  // Pausa/reanuda la cola de avisos (botón del panel). Mientras está en pausa,
   // los avisos se acumulan sin sonar; al reanudar se reproducen los pendientes.
   if (msg.type === 'toggle_queue')    { toggleQueue().then(sendResponse); return true; }
   if (msg.type === 'get_queue_state') { queueState().then(sendResponse);  return true; }
@@ -79,7 +87,7 @@ function clearExpired() {
   });
 }
 
-// Badge del ícono: avisa que la cola está EN PAUSA aunque el popup esté cerrado.
+// Badge del ícono: avisa que la cola está EN PAUSA aunque el panel esté cerrado.
 // En pausa, parpadea (aparece/desaparece) sobre fondo naranja mostrando el nº de
 // pendientes (o "II" si no hay). Nota MV3: si el service worker se suspende, el badge
 // queda fijo naranja y el parpadeo se reanuda cuando el worker despierta.
@@ -118,6 +126,9 @@ async function updateBadge() {
 }
 
 // ── Arranque ─────────────────────────────────────────────────────────────────
+
+// El ícono abre el panel lateral (queda abierto al lado del sistema de ventas).
+chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true })?.catch(() => {});
 
 updateBadge();     // refleja el estado al (re)iniciar el service worker
 processQueue();    // retoma la cola si quedó algo pendiente o colgado
@@ -249,6 +260,37 @@ function handleAddHour(timerId) {
   });
 }
 
+// "Deshacer" del panel: vuelve a poner un temporizador borrado, con sus alarmas.
+function restoreTimer(t) {
+  if (!t || !t.id || !t.endTime) return;
+  return serial(async () => {
+    const cfg = await loadConfig();
+    const now = Date.now();
+    const { timers = {} } = await chrome.storage.local.get('timers');
+    t.expired = t.endTime <= now;
+    timers[t.id] = t;
+    await chrome.storage.local.set({ timers });
+    scheduleAlarms(cfg, t.id, t.endTime, now);
+  });
+}
+
+// "Volver a avisar": repite el aviso que corresponde según el estado.
+async function reannounce(id) {
+  const { timers = {} } = await chrome.storage.local.get('timers');
+  const t = timers[id];
+  if (!t) return;
+  const cfg = await loadConfig();
+  const now = Date.now();
+  if (t.expired || t.endTime <= now) {
+    const tpl = afterLastSale(cfg, now) ? cfg.messages.expireClosing : cfg.messages.expire;
+    enqueueSpeak(fillMessage(tpl, { nombre: t.family, min: cfg.warnBeforeMin }), { priority: true });
+  } else {
+    const min = Math.max(1, Math.round((t.endTime - now) / MIN));
+    const text = fillMessage(cfg.messages.warn, { nombre: t.family, min }).replace(/quedan 1 minutos/g, 'queda 1 minuto');
+    enqueueSpeak(text, { priority: true });
+  }
+}
+
 function removeTimer(id) {
   return serial(async () => {
     await chrome.alarms.clear(`warn_${id}`);
@@ -279,11 +321,18 @@ function renameTimer(id, family) {
 
 // priority=true (anuncios, canción): pasa delante de los avisos automáticos, en el
 // orden en que se pidieron, sin cortar lo que ya esté sonando.
-async function enqueueSpeak(text, { priority = false, sound = null } = {}) {
-  await serial(async () => {
+// dedupe=true: si lo mismo ya suena o está en cola, no se agrega otra vez.
+async function enqueueSpeak(text, { priority = false, sound = null, dedupe = false } = {}) {
+  const result = await serial(async () => {
     const item = { id: uid(), text };
     if (sound) item.sound = sound;
-    const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
+    const { speechQueue = [], nowSpeaking = null } = await chrome.storage.local.get(['speechQueue', 'nowSpeaking']);
+    if (dedupe) {
+      const same = (it) => it && (sound ? it.sound === sound : !it.sound && it.text === text);
+      if (same(nowSpeaking)) return { added: false, position: 0 };
+      const at = speechQueue.findIndex(same);
+      if (at !== -1) return { added: false, position: at + 1 };
+    }
     if (priority) {
       // Delante de los avisos, pero detrás de otros anuncios ya pedidos (en orden).
       item.priority = true;
@@ -294,11 +343,13 @@ async function enqueueSpeak(text, { priority = false, sound = null } = {}) {
     }
     await chrome.storage.local.set({ speechQueue });
     await updateBadge();
+    return { added: true, position: speechQueue.indexOf(item) + 1 };
   });
-  processQueue();
+  if (result.added) processQueue();
+  return result;
 }
 
-// Quita un ítem pendiente de la cola (botón ✕ del popup).
+// Quita un ítem pendiente de la cola (botón ✕ del panel).
 function dequeue(id) {
   return serial(async () => {
     const { speechQueue = [] } = await chrome.storage.local.get('speechQueue');
@@ -325,7 +376,10 @@ function processQueue() {
 
     const item = speechQueue.shift();
     item.startedAt = Date.now();
-    item.maxMs = item.sound ? SOUND_MAX_MS : speakMaxMs(item.text);
+    // Canción propia más larga: el corte de seguridad se alarga.
+    const { customSounds = {} } = await chrome.storage.local.get('customSounds');
+    const own = item.sound && customSounds[SOUND_KEYS[item.sound]];
+    item.maxMs = item.sound ? Math.max(SOUND_MAX_MS, own ? own.duration * 1000 + 10000 : 0) : speakMaxMs(item.text);
     await chrome.storage.local.set({ speechQueue, nowSpeaking: item });
     await chrome.alarms.create('speak_timeout', { when: item.startedAt + item.maxMs + 1000 });
     await updateBadge();
@@ -333,9 +387,10 @@ function processQueue() {
     try {
       await ensureOffscreen();
       await duckVolume();                           // silencia música de otras pestañas
+      const { voice = null } = item.sound ? {} : await chrome.storage.local.get('voice');
       await sendToPlayer(item.sound
-        ? { type: 'play', id: item.id, url: chrome.runtime.getURL(item.sound) }
-        : { type: 'play', id: item.id, text: item.text });
+        ? { type: 'play', id: item.id, url: chrome.runtime.getURL(item.sound), custom: SOUND_KEYS[item.sound] }
+        : { type: 'play', id: item.id, text: item.text, voice });
     } catch (e) {
       console.error('[SalesTimer] speak error:', e);
       await chrome.storage.local.set({ nowSpeaking: null });
@@ -412,10 +467,19 @@ async function restoreVolume() {
 }
 
 // Botón "Llamar": suena YA, por fuera de la cola, encima de lo que esté sonando.
-async function beepNow(sound) {
+// Ignora pulsaciones repetidas mientras el sonido todavía suena (~4 s).
+let lastBeepAt = 0;
+function beepNow(sound) {
+  if (Date.now() - lastBeepAt < 4000) return { added: false };
+  lastBeepAt = Date.now();
+  playBeep(sound);
+  return { added: true };
+}
+
+async function playBeep(sound) {
   try {
     await ensureOffscreen();
-    await sendToPlayer({ type: 'beep_now', url: chrome.runtime.getURL(sound) });
+    await sendToPlayer({ type: 'beep_now', url: chrome.runtime.getURL(sound), custom: SOUND_KEYS[sound] });
   } catch (e) {
     console.error('[SalesTimer] beep error:', e);
   }

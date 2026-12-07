@@ -40,20 +40,37 @@ La venta se detecta en los envíos `fetch` y `XMLHttpRequest` del sistema (formu
 `multipart` o JSON). El temporizador se crea **solo si el servidor acepta la venta**:
 si responde con error (400 o más), no arranca.
 
-## Popup
+## Panel lateral
+
+El ícono de la extensión abre un **panel al costado** que queda abierto junto a tu
+sistema de ventas.
 
 | Control | Qué hace |
 |---|---|
 | **+1h** (en cada temporizador) | Extiende el tiempo. Suma **desde la hora en que venció, no desde ahora**: si venció a las 19:00 y pagan a las 19:20, el nuevo final es 20:00. El rato que se quedaron jugando cuenta. El monto se configura. |
-| ✏️ | Corrige el nombre del cliente. Los avisos que faltan usan el nombre nuevo. |
-| ✕ | Borra el temporizador. |
+| Buscar nombre | Filtra la lista. |
+| ⋮ → Editar nombre | Corrige el nombre del cliente. Los avisos que faltan usan el nombre nuevo. |
+| ⋮ → Volver a avisar | Repite el aviso (minutos que quedan, o que terminó). |
+| ⋮ → Borrar | Borra el temporizador; aparece **Deshacer** unos segundos. |
 | ⏹ | Corta lo que está sonando y pasa al siguiente. |
-| ⏸ Pausar avisos | Los avisos se acumulan sin sonar y la música vuelve. El ícono parpadea naranja con el número de pendientes. |
-| ➕ Agregar manual | Para ventas fuera del sistema o para reponer una: nombre, hora de inicio (vacía = ahora) y un botón por cada duración de tus productos. |
-| 📢 Anunciar | Anuncio desde una plantilla. Usa `{}` donde va el nombre; si la plantilla lo lleva, pide el nombre antes de anunciar. |
-| 🎂 / 📣 Sonidos rápidos | Opcionales: pon `cumpleanos.mp3` y/o `pitido.mp3` en `sounds/` (ver `sounds/LEEME.txt`). |
-| ✕ Limpiar vencidos | Borra solo los vencidos. |
-| 🔊 Probar voz | Dice el aviso de prueba por la misma cola. |
+| Cola de avisos | Se despliega como lista numerada (anuncio, canción o aviso); ✕ quita uno. |
+| ⏸ Pausar avisos | Los avisos se acumulan sin sonar y la música vuelve. El ícono parpadea con el número de pendientes. |
+| Anunciar | Anuncio desde una plantilla. Usa `{}` donde va el nombre; si la plantilla lo lleva, pide el nombre. La ventana queda abierta y cada clic entra a la cola (para repetir un llamado). |
+| Agregar | Para ventas fuera del sistema o para reponer una: nombre, hora de inicio (vacía = ahora) y un botón por cada duración de tus productos. |
+| Cumple / Llamar | Canción (por la cola, no se repite si ya está) y sonido inmediato. Aparecen cuando hay un sonido: súbelo en ⚙️ → Sonidos o ponlo en `sounds/` (ver `sounds/LEEME.txt`). |
+| Limpiar | Borra solo los vencidos. |
+
+**⚙️ Ajustes:** configuración del negocio (abre Opciones), velocidad de la voz
+(lenta / normal / rápida) con **Probar voz**, sonidos propios con **Restablecer**,
+apariencia (claro / oscuro / automático) y contacto.
+
+### Colores (tema base)
+
+Los colores del panel son un **tema base neutro** (pizarra + índigo). Para usar los de
+tu negocio, cambia las variables al inicio de `panel.css`: `--hdr` (cabecera), `--accent`
+y `--primary` (botones y detalles), `--stripe` (franja de los activos). El bloque
+`:root.dark` es el modo oscuro. Amarillo (`--warn-stripe`) = queda poco tiempo; rojo
+(`--danger`) = vencido.
 
 ## Cómo suena
 
@@ -63,8 +80,8 @@ si responde con error (400 o más), no arranca.
   instante.
 - Mientras suena, se silencian las demás pestañas con audio (YouTube, Spotify…), y se
   devuelven al vaciarse la cola o al pausarla.
-- Voz: Google Translate TTS (natural, sin API key). Los textos largos se dicen en
-  partes. Si Google no responde, usa la voz del sistema.
+- Voz: Google Translate TTS (natural, sin API key), a la velocidad elegida en Ajustes.
+  Los textos largos se dicen en partes. Si Google no responde, usa la voz del sistema.
 - Si un audio se cuelga, se corta solo y sigue la cola. El estado vive en
   `chrome.storage`, así que sobrevive a que Chrome duerma el service worker y a un
   reinicio del navegador.
@@ -79,7 +96,11 @@ si responde con error (400 o más), no arranca.
 | `injected.js` | Corre en la página del sistema (`world: MAIN`): engancha `fetch`/XHR. |
 | `bridge.js` | Content script aislado: reconoce la venta o la guarda en modo aprender. |
 | `offscreen.js` | Reproductor de audio (voz y sonidos). |
-| `popup.*`, `options.*` | Interfaz. |
+| `panel.*` | Panel lateral. Los colores están al inicio de `panel.css`. |
+| `options.*` | Configuración del negocio. |
+| `theme.js` | Modo claro / oscuro. |
+| `sounds-db.js` | Sonidos subidos desde Ajustes (IndexedDB). |
+| `icons/` | Íconos de la extensión. |
 
 ---
 
@@ -118,21 +139,34 @@ Requires Chrome (or Edge, Brave…) 116+.
 Sales are detected in the POS's `fetch` and `XMLHttpRequest` calls (form, multipart or
 JSON). A timer is created **only if the server accepts the sale** (status below 400).
 
-## Popup
+## Side panel
+
+The extension icon opens a **side panel** that stays open next to your POS.
 
 - **+1h** on each timer extends it **from the previous end time, not from now**: if it
   ended at 19:00 and they pay at 19:20, the new end is 20:00. The amount is configurable.
-- ✏️ rename · ✕ delete · ⏹ stop current audio · ⏸ pause announcements (other tabs'
-  audio comes back while paused; the icon blinks orange).
-- **Add manually**: name, optional start time, one button per product duration.
-- **Announce**: from templates with `{}` for the name; asks for the name if needed.
-- **Quick sounds** (optional): drop `cumpleanos.mp3` and/or `pitido.mp3` in `sounds/`.
+- Search by name. ⋮ menu: rename, announce again, delete (with **Undo**).
+- ⏹ stops the current audio. The queue expands into a numbered list; ✕ removes an item.
+- ⏸ pauses announcements (other tabs' audio comes back while paused; the icon blinks).
+- **Announce**: from templates with `{}` for the name. The sheet stays open and every
+  click is queued. **Add**: name, optional start time, one button per product duration.
+- **Cumple / Llamar** (birthday song / beep): shown when a sound exists. Upload an MP3
+  in ⚙️ → Sounds, or drop `cumpleanos.mp3` / `pitido.mp3` in `sounds/`.
+- **⚙️ Settings**: business setup (Options page), voice speed with a test button, custom
+  sounds with reset, light / dark / auto theme, contact.
+
+### Colors (base theme)
+
+The panel ships a **neutral base theme** (slate + indigo). To use your brand colors,
+edit the variables at the top of `panel.css`: `--hdr` (header), `--accent` and
+`--primary` (buttons and accents), `--stripe` (active timers). `:root.dark` holds the
+dark theme. Yellow (`--warn-stripe`) = little time left; red (`--danger`) = expired.
 
 ## Audio
 
 One audio at a time through a single queue; announcements and songs go ahead of
 automatic warnings in request order, without cutting what is playing (the 📣 beep is
 the exception). Other audible tabs are muted while it plays. Voice is Google Translate
-TTS, split into parts for long texts, with the system voice as fallback. A stuck audio is
+TTS at the speed chosen in Settings, split into parts for long texts, with the system voice as fallback. A stuck audio is
 cut automatically. Queue state lives in `chrome.storage`, so it survives the service
 worker being suspended and browser restarts.

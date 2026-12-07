@@ -1,5 +1,5 @@
 // Configuración del negocio. Se edita en la página de opciones y se guarda en
-// chrome.storage.local ('config'). La usan background, popup y opciones.
+// chrome.storage.local ('config'). La usan background, panel y opciones.
 
 const DEFAULT_CONFIG = {
   // Sistema de ventas

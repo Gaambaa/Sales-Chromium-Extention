@@ -13,7 +13,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg.target !== 'offscreen') return;
   if (msg.type === 'play')     play(msg);
   if (msg.type === 'stop')     stop();
-  if (msg.type === 'beep_now') playNow(msg.url);
+  if (msg.type === 'beep_now') playNow(msg.url, msg.custom);
 });
 
 // Detiene lo que suene de la cola SIN avisar fin: quien lo detiene (el background
@@ -40,43 +40,60 @@ function play(msg) {
   stop();
   const job = { id: msg.id, finished: false, audio: null };
   cur = job;
-  if (msg.url) playFile(job, msg.url);
-  else         playText(job, msg.text || '');
+  if (msg.url) playFile(job, msg.url, msg.custom);
+  else         playText(job, msg.text || '', msg.voice || {});
 }
 
-// Archivo empaquetado (ej: sounds/cumpleanos.mp3). Volumen 50%.
-function playFile(job, url) {
+// Sonido propio guardado en Ajustes (o null si no hay).
+async function customUrl(key) {
+  if (!key) return null;
   try {
-    const audio = new Audio(url);
-    audio.volume = 0.5;
-    job.audio = audio;
-    audio.onended = () => finish(job);
-    audio.onerror = () => finish(job);
-    audio.play().catch(() => finish(job));
-  } catch (_) {
-    finish(job);
-  }
+    const blob = await SoundsDB.get(key);
+    return blob ? URL.createObjectURL(blob) : null;
+  } catch (_) { return null; }
+}
+
+// Canción: la propia si hay, si no (o si falla) la que trae la extensión. Volumen 50%.
+async function playFile(job, url, custom) {
+  const own = await customUrl(custom);
+  if (job.finished) return;
+  const start = (src, isOwn) => {
+    try {
+      const audio = new Audio(src);
+      audio.volume = 0.5;
+      job.audio = audio;
+      const fail = () => { if (isOwn && !job.finished) start(url, false); else finish(job); };
+      audio.onended = () => finish(job);
+      audio.onerror = fail;
+      audio.play().catch(fail);
+    } catch (_) { finish(job); }
+  };
+  start(own || url, !!own);
 }
 
 // Pitido "Llamar": suena YA, por encima de todo, sin tocar la cola. Vol 50%.
-function playNow(url) {
-  try {
-    const audio = new Audio(url);
-    audio.volume = 0.5;
-    audio.play().catch(() => {});
-  } catch (_) { /* si falla, no pasa nada */ }
+async function playNow(url, custom) {
+  const own = await customUrl(custom);
+  const go = (src, isOwn) => {
+    try {
+      const audio = new Audio(src);
+      audio.volume = 0.5;
+      audio.play().catch(() => { if (isOwn) go(url, false); });
+    } catch (_) { /* si falla, no pasa nada */ }
+  };
+  go(own || url, !!own);
 }
 
 // ── Voz ───────────────────────────────────────────────────────────────────────
-// Google Translate TTS (voz natural, MP3, sin API key). Acepta ~200 caracteres por
-// petición, así que el texto se parte en trozos y se reproducen seguidos. Si un
-// trozo falla, el resto se dice con la voz del sistema (una sola vez).
+// Google Translate TTS (voz natural, MP3, sin API key), voz latina (es-US). Acepta
+// ~200 caracteres por petición: el texto se dice en trozos seguidos. La velocidad
+// sale de Ajustes ({ rate }). Si Google no responde, habla la voz de la computadora.
 
 const TTS_MAX = 180;
 
-function ttsUrl(text) {
+function ttsUrl(text, lang) {
   return 'https://translate.google.com/translate_tts'
-       + '?ie=UTF-8&client=tw-ob&tl=es&q=' + encodeURIComponent(text);
+       + '?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(lang) + '&q=' + encodeURIComponent(text);
 }
 
 // Parte en frases (. , ; : ! ?) y junta trozos hasta TTS_MAX; una frase más larga
@@ -102,7 +119,12 @@ function splitText(text) {
   return chunks;
 }
 
-function playText(job, text) {
+function playText(job, text, voice) {
+  googleFree(job, text, 'es-US', Number(voice.rate) || 1);
+}
+
+// Cada trozo es un <audio> con el MP3 de Google.
+function googleFree(job, text, lang, rate) {
   const chunks = splitText(text);
   let i = 0;
 
@@ -110,34 +132,35 @@ function playText(job, text) {
     if (job.finished) return;
     if (i >= chunks.length) { finish(job); return; }
 
-    const audio = new Audio(ttsUrl(chunks[i]));
+    const audio = new Audio(ttsUrl(chunks[i], lang));
     let failed = false;
     const fail = () => {
       if (failed || job.finished) return;
       failed = true;
       try { audio.onended = audio.onerror = null; audio.pause(); } catch (_) {}
-      systemVoice(job, chunks.slice(i).join(' '));
+      systemVoice(job, chunks.slice(i).join(' '), rate);
     };
 
     audio.volume = 1;
+    audio.playbackRate = rate;            // conserva el tono
     job.audio = audio;
     audio.onended = () => { if (failed) return; i++; next(); };
     audio.onerror = fail;
     audio.play().catch(fail);
   };
 
-  try { next(); } catch (_) { systemVoice(job, text); }
+  try { next(); } catch (_) { systemVoice(job, text, rate); }
 }
 
-// Voz del sistema (Web Speech). Más robótica pero siempre habla.
-function systemVoice(job, text) {
+// Voz de la computadora (Web Speech): solo de respaldo, cuando Google no responde.
+function systemVoice(job, text, rate = 1) {
   const synth = window.speechSynthesis;
   if (!synth || job.finished) { finish(job); return; }
   synth.cancel();
 
   const utt  = new SpeechSynthesisUtterance(text);
   utt.lang   = 'es-BO';
-  utt.rate   = 0.9;
+  utt.rate   = 0.9 * rate;
   utt.volume = 1;
   utt.onend   = () => finish(job);
   utt.onerror = () => finish(job);
@@ -145,10 +168,10 @@ function systemVoice(job, text) {
   function go() {
     if (job.finished) return;
     const voices = synth.getVoices();
-    const voice  = voices.find(v => v.lang === 'es-BO')
+    const pick   = voices.find(v => v.lang === 'es-BO')
                 || voices.find(v => v.lang === 'es-ES')
                 || voices.find(v => v.lang.startsWith('es'));
-    if (voice) utt.voice = voice;
+    if (pick) { utt.voice = pick; utt.lang = pick.lang; }
     synth.speak(utt);
   }
 
