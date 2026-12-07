@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sales Timer",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Detecta ventas de tiempo en tu sistema web, lleva los temporizadores y avisa por voz a tus clientes.",
   "minimum_chrome_version": "116",
   "permissions": [

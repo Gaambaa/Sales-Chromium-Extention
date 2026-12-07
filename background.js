@@ -31,7 +31,8 @@ function serial(fn) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.target === 'offscreen') return;   // mensajes para el reproductor
-  if (msg.type === 'new_sale')     handleNewSale(msg.ids || [], msg.sale_note);
+  if (msg.type === 'new_sale')     handleNewSale(msg.ids || [], msg.sale_note, msg.saleId);
+  if (msg.type === 'request_rejected') rejectRequest(msg.reqId);
   if (msg.type === 'delete_timer') removeTimer(msg.id);
   if (msg.type === 'rename_timer') renameTimer(msg.id, msg.family);
   if (msg.type === 'add_manual')   addManualTimer(msg.family, msg.duration, msg.time);
@@ -166,7 +167,9 @@ function scheduleAlarms(cfg, id, endTime, now) {
   if (endTime  > now) chrome.alarms.create(`expire_${id}`, { when: endTime });
 }
 
-function handleNewSale(ids, saleNote) {
+// La venta llega apenas el sistema la ENVÍA. Si el servidor la rechaza después,
+// rejectRequest() borra los temporizadores creados con ese saleId.
+function handleNewSale(ids, saleNote, saleId) {
   return serial(async () => {
     const cfg = await loadConfig();
     const family = (saleNote || '').trim() || 'familia';
@@ -187,6 +190,7 @@ function handleNewSale(ids, saleNote) {
       const id = uid();
       const endTime = lateWindow(cfg, now) ? closeTime(cfg) : startTime + duration * MIN;
       timers[id] = { id, family, duration, startTime, endTime, expired: endTime <= now };
+      if (saleId) timers[id].saleId = saleId;
       scheduleAlarms(cfg, id, endTime, now);
     }
     await chrome.storage.local.set({ timers });
@@ -215,6 +219,26 @@ async function handleExpire(timerId) {
   const cfg = await loadConfig();
   const tpl = afterLastSale(cfg, Date.now()) ? cfg.messages.expireClosing : cfg.messages.expire;
   enqueueSpeak(fillMessage(tpl, { nombre: t.family, min: cfg.warnBeforeMin }));
+}
+
+// El servidor rechazó un envío (error 400 o más): se quitan los temporizadores de
+// esa venta y, si estaba aprendiendo, la captura (no era una venta válida).
+function rejectRequest(reqId) {
+  if (!reqId) return;
+  return serial(async () => {
+    const { timers = {}, captures = [] } = await chrome.storage.local.get(['timers', 'captures']);
+    let changed = false;
+    for (const id of Object.keys(timers)) {
+      if (timers[id].saleId !== reqId) continue;
+      await chrome.alarms.clear(`warn_${id}`);
+      await chrome.alarms.clear(`expire_${id}`);
+      delete timers[id];
+      changed = true;
+    }
+    const kept = captures.filter(c => c.reqId !== reqId);
+    if (changed) await chrome.storage.local.set({ timers });
+    if (kept.length !== captures.length) await chrome.storage.local.set({ captures: kept });
+  });
 }
 
 // Alta MANUAL de un temporizador (venta fuera del sistema, o uno borrado por

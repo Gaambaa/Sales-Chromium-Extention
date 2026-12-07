@@ -37,8 +37,9 @@ Necesita Chrome (o Edge, Brave…) 116 o superior.
    los prueba.
 
 La venta se detecta en los envíos `fetch` y `XMLHttpRequest` del sistema (formulario,
-`multipart` o JSON). El temporizador se crea **solo si el servidor acepta la venta**:
-si responde con error (400 o más), no arranca.
+`multipart` o JSON). El temporizador arranca **apenas se envía la venta**, así funciona
+aunque tu sistema recargue la página o pase al ticket al vender. Si el servidor responde
+con error (400 o más), el temporizador de esa venta se borra solo.
 
 ## Panel lateral
 
@@ -137,7 +138,9 @@ Requires Chrome (or Edge, Brave…) 116+.
 6. **Voice messages**: announcement texts with `{nombre}` (name) and `{min}` (minutes).
 
 Sales are detected in the POS's `fetch` and `XMLHttpRequest` calls (form, multipart or
-JSON). A timer is created **only if the server accepts the sale** (status below 400).
+JSON). The timer starts **as soon as the sale is sent**, so it works even if your POS
+reloads or jumps to a receipt page. If the server answers with an error (400+), that
+sale's timer is removed.
 
 ## Side panel
 
