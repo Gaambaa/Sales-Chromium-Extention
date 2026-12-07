@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Sales Timer — Opciones</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; font: 14px/1.5 system-ui, -apple-system, sans-serif;
+      background: #0f172a; color: #e2e8f0;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 80px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #94a3b8; margin: 0 0 24px; }
+    section {
+      background: #111c33; border: 1px solid #1e293b; border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    h2 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+    .step {
+      width: 22px; height: 22px; border-radius: 50%; background: #1d4ed8; color: #fff;
+      font-size: 12px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .help { color: #94a3b8; font-size: 13px; margin: 0 0 12px; }
+    label { display: block; font-size: 12px; color: #94a3b8; margin: 10px 0 4px; }
+    input[type=text], input[type=url], input[type=number], input[type=time], select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13px;
+      background: #0f172a; border: 1px solid #334155; color: #e2e8f0;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #60a5fa; }
+    textarea { resize: vertical; }
+    .row { display: flex; gap: 10px; align-items: flex-end; }
+    .row > * { flex: 1; }
+    .row > .shrink { flex: 0 0 auto; }
+    button {
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+      background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: #1d4ed8; border-color: #2563eb; }
+    button.primary:hover { background: #2563eb; }
+    button.on { background: #78350f; border-color: #f59e0b; color: #fde68a; }
+    button.ghost { background: none; border-color: transparent; color: #94a3b8; padding: 4px 8px; }
+    button.ghost:hover { color: #ef4444; background: none; }
+    .status { font-size: 12px; margin-top: 8px; }
+    .ok   { color: #4ade80; }
+    .warn { color: #fbbf24; }
+    .muted { color: #64748b; }
+
+    .cap {
+      border: 1px solid #1e293b; border-radius: 8px; padding: 10px 12px; margin-top: 8px; background: #0f172a;
+    }
+    .cap.chosen { border-color: #22c55e; }
+    .cap-head { display: flex; align-items: center; gap: 10px; }
+    .cap-head code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cap table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    .cap td { padding: 3px 6px; border-top: 1px solid #1e293b; vertical-align: top; }
+    .cap td:first-child { color: #93c5fd; white-space: nowrap; width: 1%; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .badge { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: #334155; color: #cbd5e1; }
+
+    table.products { width: 100%; border-collapse: collapse; }
+    table.products th { text-align: left; font-size: 12px; color: #94a3b8; font-weight: 500; padding: 4px; }
+    table.products td { padding: 4px; }
+    table.products td.min { width: 110px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-size: 12px; padding: 3px 10px; border-radius: 99px; cursor: pointer;
+      background: #0f172a; border: 1px dashed #475569; color: #cbd5e1; font-weight: 500;
+    }
+    .chip:hover { border-color: #60a5fa; background: #0f172a; }
+
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #166534; color: #dcfce7; padding: 8px 16px; border-radius: 8px; font-size: 13px;
+      opacity: 0; transition: opacity .2s; pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Sales Timer — Opciones</h1>
+  <p class="sub">Conecta tu sistema de ventas, enséñale cuál es la venta y define tus tiempos. Todo se guarda solo.</p>
+
+  <section>
+    <h2><span class="step">1</span> Sistema de ventas</h2>
+    <p class="help">La dirección donde vendes, por ejemplo <code>https://ventas.minegocio.com</code>. Chrome te pedirá permiso para ese sitio.</p>
+    <div class="row">
+      <input id="origin" type="url" placeholder="https://ventas.minegocio.com">
+      <button id="btn-connect" class="primary shrink">Conectar</button>
+    </div>
+    <div id="origin-status" class="status"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span> Detectar la venta</h2>
+    <p class="help">Activa <b>Aprender</b>, recarga la pestaña de tu sistema y haz una venta (de prueba o real). Los envíos aparecen aquí; marca el que es la venta.</p>
+    <button id="btn-learn">● Aprender venta</button>
+    <button id="btn-clear-captures" class="ghost">Limpiar lista</button>
+    <div id="captures"></div>
+
+    <div class="row" style="margin-top:14px;">
+      <div><label>Ruta de la venta</label><input id="salePath" type="text" placeholder="/ventas/guardar"></div>
+      <div class="shrink" style="width:110px;"><label>Método</label>
+        <select id="saleMethod"><option>POST</option><option>PUT</option><option>PATCH</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Campo con los IDs de producto</label><input id="idsField" type="text" list="field-list" placeholder="ids[]"></div>
+      <div><label>Campo con el nombre del cliente</label><input id="nameField" type="text" list="field-list" placeholder="sale_note"></div>
+    </div>
+    <datalist id="field-list"></datalist>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span> Productos con tiempo</h2>
+    <p class="help">Cada producto que da tiempo y cuántos minutos. Los que no estén aquí no crean temporizador.</p>
+    <table class="products">
+      <thead><tr><th>ID del producto</th><th>Nombre (opcional)</th><th>Minutos</th><th></th></tr></thead>
+      <tbody id="products"></tbody>
+    </table>
+    <button id="btn-add-product" style="margin-top:8px;">+ Agregar producto</button>
+    <div id="seen-ids"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">4</span> Tiempos</h2>
+    <div class="row">
+      <div><label>El tiempo arranca (min después de la venta)</label><input id="startOffsetMin" type="number" min="0" max="120"></div>
+      <div><label>Aviso antes de vencer (min)</label><input id="warnBeforeMin" type="number" min="1" max="120"></div>
+      <div><label>Botón extender suma (min)</label><input id="extendMin" type="number" min="5" max="600" step="5"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step">5</span> Horario de cierre <span class="muted" style="font-weight:400;font-size:12px;">(opcional)</span></h2>
+    <label style="display:flex;gap:8px;align-items:center;color:#e2e8f0;font-size:13px;">
+      <input id="closingEnabled" type="checkbox"> Usar horario de cierre
+    </label>
+    <div class="row">
+      <div><label>Desde esta hora, todo vence al cierre</label><input id="lateStart" type="time"></div>
+      <div><label>Última venta / extensión</label><input id="lastSale" type="time"></div>
+      <div><label>Cierre</label><input id="close" type="time"></div>
+    </div>
+    <p class="help" style="margin-top:8px;">Pasada la última venta, el botón extender desaparece y al vencer se usa el mensaje de cierre.</p>
+  </section>
+
+  <section>
+    <h2><span class="step">6</span> Mensajes de voz</h2>
+    <p class="help"><code>{nombre}</code> = cliente · <code>{min}</code> = minutos del aviso.</p>
+    <label>Aviso antes de vencer</label>
+    <div class="row"><textarea id="msg-warn" rows="2"></textarea><button class="shrink test-msg" data-for="msg-warn">▶</button></div>
+    <label>Tiempo terminado</label>
+    <div class="row"><textarea id="msg-expire" rows="2"></textarea><button class="shrink test-msg" data-for="msg-expire">▶</button></div>
+    <label>Tiempo terminado (después de la última venta)</label>
+    <div class="row"><textarea id="msg-expireClosing" rows="2"></textarea><button class="shrink test-msg" data-for="msg-expireClosing">▶</button></div>
+  </section>
+</main>
+<div id="toast">Guardado ✓</div>
+<script src="config.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

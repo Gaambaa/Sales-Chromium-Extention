@@ -10,3 +10,6 @@ Thumbs.db
 
 # Herramientas de agente
 .claude/
+
+# Sonidos propios (no se suben)
+sounds/*.mp3

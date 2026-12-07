@@ -1,0 +1,8 @@
+Sonidos rápidos (opcionales)
+
+Pon aquí tus propios archivos MP3 con estos nombres exactos:
+
+  cumpleanos.mp3   → botón 🎂 Cumpleaños (pasa por la cola, silencia otras pestañas)
+  pitido.mp3       → botón 📣 Llamar (suena al instante, encima de todo)
+
+Si un archivo no está, su botón no aparece en el popup. Los MP3 no se suben a git.
