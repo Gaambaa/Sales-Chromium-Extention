@@ -1,17 +1,39 @@
 {
   "manifest_version": 3,
   "name": "Sales Timer",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Detecta ventas de tiempo en tu sistema web, lleva los temporizadores y avisa por voz a tus clientes.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "alarms", "offscreen", "scripting"],
-  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "offscreen",
+    "scripting",
+    "sidePanel"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Sales Timer"
+    "default_title": "Sales Timer",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
   },
-  "options_page": "options.html"
+  "options_page": "options.html",
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

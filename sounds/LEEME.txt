@@ -1,8 +1,12 @@
 Sonidos rápidos (opcionales)
 
-Pon aquí tus propios archivos MP3 con estos nombres exactos:
+La forma fácil: en el panel, ⚙️ Ajustes → Sonidos → Cambiar, y eliges un MP3.
 
-  cumpleanos.mp3   → botón 🎂 Cumpleaños (pasa por la cola, silencia otras pestañas)
-  pitido.mp3       → botón 📣 Llamar (suena al instante, encima de todo)
+También puedes poner aquí tus archivos con estos nombres exactos (sirven como
+sonido por defecto de esta copia de la extensión):
 
-Si un archivo no está, su botón no aparece en el popup. Los MP3 no se suben a git.
+  cumpleanos.mp3   → botón Cumple (pasa por la cola, silencia otras pestañas)
+  pitido.mp3       → botón Llamar (suena al instante, encima de todo)
+
+Si no hay ni archivo aquí ni sonido subido en Ajustes, el botón no aparece en el
+panel. Los MP3 de esta carpeta no se suben a git.
